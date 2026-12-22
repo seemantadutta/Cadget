@@ -64,6 +64,19 @@ def test_small_holes_are_reported(make_project, cli):
     assert len(small) == 1 and "Ø0.6 mm" in small[0]["message"] and small[0]["location"][:2] == [10.0, 0.0]
 
 
+def test_narrow_slots_are_reported_but_small_fillets_are_not():
+    from build123d import Axis, Box, Cylinder, Pos, fillet
+    from cadkit import Body
+    from cadkit.fullcheck import small_features
+
+    slot = Box(20, 20, 4) - Box(6, 0.6, 4) - Pos(-3, 0, 0) * Cylinder(0.3, 4) - Pos(3, 0, 0) * Cylinder(0.3, 4)
+    found = small_features("part", Body(slot), 0.4)
+    assert len(found) == 2 and all("Narrow slot" in p.message and "0.6 mm wide" in p.message for p in found)  # its two ends
+    pocket = Box(20, 20, 4) - Box(10, 10, 4)
+    inner = [e for e in pocket.edges().filter_by(Axis.Z) if abs(e.center().X) < 6]
+    assert small_features("part", Body(fillet(inner, 0.3)), 0.4) == []
+
+
 def test_renders_are_written(make_project, cli):
     root = make_project(cup(2.0))
     _, res = cli("check", "--full", str(root))

@@ -6,7 +6,7 @@ nine bodies. Results are kept in memory (a long-lived `cadkit serve` reuses them
 builds) and in .cad/cache/results.json (so the CLI and the next app session benefit too).
 
 Every key starts with CACHE_VERSION and cadkit's version: bump CACHE_VERSION whenever a cached
-check or render changes what it returns.
+check or render, or the viewer files, change what they return.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from typing import Any
 from . import __version__
 from .body import Body
 
-CACHE_VERSION = 1
+CACHE_VERSION = 2
 MAX_ENTRIES = 5000
 
 

@@ -602,6 +602,7 @@ export function App() {
                 onCloseTerminal={closeTerminal}
                 onTerminalExit={(key) => setTerminals((ts) => ts.map((t) => (t.key === key ? { ...t, exited: true } : t)))}
                 onTerminalFocus={onTerminalFocus}
+                terminalPasteWaiting={() => pendingPaste.current !== null}
                 registerTerminalPaste={(key, paste) => {
                   if (paste) pasteFns.current.set(key, paste);
                   else pasteFns.current.delete(key);

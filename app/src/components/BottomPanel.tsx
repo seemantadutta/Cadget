@@ -42,6 +42,7 @@ interface Props {
   onTerminalExit: (key: string) => void;
   onTerminalInput: (key: string) => void;
   onTerminalFocus?: (key: string) => void;
+  terminalPasteWaiting?: () => boolean;
   registerTerminalPaste?: (key: string, paste: ((text: string) => void) | null) => void;
   onTerminalError: (message: string) => void;
 }
@@ -200,6 +201,7 @@ export function BottomPanel(props: Props) {
             onExit={() => props.onTerminalExit(t.key)}
             onFirstInput={() => props.onTerminalInput(t.key)}
             onFocus={() => props.onTerminalFocus?.(t.key)}
+            pasteWaiting={props.terminalPasteWaiting}
             registerPaste={(paste) => props.registerTerminalPaste?.(t.key, paste)}
             onError={props.onTerminalError}
           />

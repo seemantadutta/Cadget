@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Cadorphin",
-  "version": "1.1.0",
-  "identifier": "dev.cadorphin.app",
+  "productName": "Cadget",
+  "version": "1.2.0",
+  "identifier": "io.github.seemantadutta.cadget",
   "build": {
     "devUrl": "http://localhost:1420",
     "frontendDist": "../dist",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Cadorphin",
+        "title": "Cadget",
         "width": 1440,
         "height": 900,
         "minWidth": 960,
@@ -37,7 +37,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "publisher": "Cadorphin",
+    "publisher": "Cadget",
     "category": "Graphics and Design",
     "shortDescription": "Design 3D-printable parts by talking to your coding agent",
     "windows": {
@@ -54,7 +54,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZFOENDMEREQzA0ODA2RTkKUldUcEJrakEzY0NNYml0SklsR1dFUjZJUng1RDB4aEFWTy9VdUNuRlVYMVJGY1JaSVovZGh4RTMK",
       "endpoints": [
-        "https://github.com/seemantadutta/Cadorphin/releases/latest/download/latest.json"
+        "https://github.com/seemantadutta/Cadget/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"

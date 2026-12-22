@@ -1,13 +1,13 @@
 # cadkit CLI reference
 
-`cadkit` is the CAD engine behind Cadorphin. Coding agents and the desktop app use the same commands, so anything the GUI can do, an agent can do from a terminal.
+`cadkit` is the CAD engine behind Cadget. Coding agents and the desktop app use the same commands, so anything the GUI can do, an agent can do from a terminal.
 
 ## Common behaviour
 
 - `path` is the project folder (default: the current folder). It must contain `model.py`.
 - `--json` prints one JSON object instead of text.
 - `--timeout SECONDS` (default 30, or the `CADKIT_TIMEOUT` environment variable). `model.py` runs in a separate worker process, which is killed when the time runs out.
-- **When the Cadorphin app has the project open**, `build`, `check` and `export` run in the app's engine instead of a new worker process (the result's notes say "Ran in the Cadorphin app's engine"). The engine has build123d loaded already, and if no project file changed since it last ran the model (usually the app's own rebuild), it reuses those bodies (`"model_reused": true`). A check after an edit then takes about as long as the app's rebuild, and well under a second after that. The app writes `.cad/engine.json` (a local port and a random token) while the project is open. If the app isn't running, is closed, has another project open or runs a different cadkit version, the command runs its own worker as before. Set `CADKIT_NO_APP=1` to always run your own.
+- **When the Cadget app has the project open**, `build`, `check` and `export` run in the app's engine instead of a new worker process (the result's notes say "Ran in the Cadget app's engine"). The engine has build123d loaded already, and if no project file changed since it last ran the model (usually the app's own rebuild), it reuses those bodies (`"model_reused": true`). A check after an edit then takes about as long as the app's rebuild, and well under a second after that. The app writes `.cad/engine.json` (a local port and a random token) while the project is open. If the app isn't running, is closed, has another project open or runs a different cadkit version, the command runs its own worker as before. Set `CADKIT_NO_APP=1` to always run your own.
 - Exit codes:
 
 | Code | Meaning |

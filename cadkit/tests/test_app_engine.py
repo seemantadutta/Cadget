@@ -53,7 +53,7 @@ def test_cli_runs_in_the_open_app(make_project, cli, monkeypatch):
         code, res = cli("check", str(root), "--timeout", "12")
     finally:
         app.close()
-    assert code == 0 and res["model_reused"] and res["notes"][0] == "Ran in the Cadorphin app's engine"
+    assert code == 0 and res["model_reused"] and res["notes"][0] == "Ran in the Cadget app's engine"
     (msg,) = app.requests
     assert msg["token"] == "t0k" and msg["timeout"] == 12
     assert msg["request"]["op"] == "check" and msg["request"]["project"] == str(root.resolve())

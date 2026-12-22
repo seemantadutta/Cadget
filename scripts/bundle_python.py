@@ -1,4 +1,4 @@
-"""Build the Python runtime that release builds of Cadorphin ship with.
+"""Build the Python runtime that release builds of Cadget ship with.
 
     python scripts/bundle_python.py
 

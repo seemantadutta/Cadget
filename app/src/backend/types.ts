@@ -96,7 +96,7 @@ export interface AgentRun {
   problems?: Problem[];
 }
 
-/** A newer Cadorphin release, from the updater. */
+/** A newer Cadget release, from the updater. */
 export interface AppUpdate {
   version: string;
   notes?: string;
@@ -263,12 +263,12 @@ export interface Backend {
   setProfile(id: string): Promise<PrinterProfile>;
   /** Native menu clicks. Backends without a native menu never call `cb`. */
   onMenu(cb: (id: MenuId) => void): Unsubscribe;
-  /** Cadorphin's own version. */
+  /** Cadget's own version. */
   appVersion(): Promise<string>;
   /** Looks for a newer release. Null when up to date, and always in builds that can't update themselves (dev, preview). */
   checkForUpdate(): Promise<AppUpdate | null>;
   /**
-   * Downloads and installs the update the last checkForUpdate found, then restarts Cadorphin.
+   * Downloads and installs the update the last checkForUpdate found, then restarts Cadget.
    * `onProgress` gets the fraction downloaded, or null when the size is unknown.
    */
   installUpdate(onProgress?: (fraction: number | null) => void): Promise<void>;

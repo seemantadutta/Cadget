@@ -1,6 +1,6 @@
 """Demo: an open box with rounded corners. Small enough to read in a minute.
 
-Open this folder in Cadorphin, change a value in the Parameters panel (or ask an agent to),
+Open this folder in Cadget, change a value in the Parameters panel (or ask an agent to),
 and watch the model rebuild.
 """
 

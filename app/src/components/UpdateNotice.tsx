@@ -33,7 +33,7 @@ export function UpdateNotice({ manualCheck, log }: Props) {
       try {
         const update = await backend.checkForUpdate();
         if (update) {
-          log("info", `Cadorphin ${update.version} is available`);
+          log("info", `Cadget ${update.version} is available`);
           setState({ kind: "available", update });
         } else if (manual) {
           setState({ kind: "current", version: await backend.appVersion() });
@@ -82,16 +82,16 @@ export function UpdateNotice({ manualCheck, log }: Props) {
     <div className={`toast update ${state.kind === "error" ? "warn" : "ok"}`} role="status">
       <div className="toast-body">
         {state.kind === "checking" && <strong>Checking for updates…</strong>}
-        {state.kind === "current" && <strong>Cadorphin {state.version} is the latest version</strong>}
+        {state.kind === "current" && <strong>Cadget {state.version} is the latest version</strong>}
         {state.kind === "available" && (
           <>
-            <strong>Cadorphin {state.update.version} is available</strong>
-            <span className="muted small">Installing restarts Cadorphin and closes its terminals.</span>
+            <strong>Cadget {state.update.version} is available</strong>
+            <span className="muted small">Installing restarts Cadget and closes its terminals.</span>
           </>
         )}
         {state.kind === "installing" && (
           <>
-            <strong>Installing Cadorphin {state.update.version}…</strong>
+            <strong>Installing Cadget {state.update.version}…</strong>
             <span className="muted small">
               {state.progress === null ? "Downloading" : `Downloading ${Math.round(state.progress * 100)}%`}
             </span>
@@ -99,7 +99,7 @@ export function UpdateNotice({ manualCheck, log }: Props) {
         )}
         {state.kind === "error" && (
           <>
-            <strong>Couldn't update Cadorphin</strong>
+            <strong>Couldn't update Cadget</strong>
             <span className="muted small update-error" title={state.message}>
               {state.message}
             </span>

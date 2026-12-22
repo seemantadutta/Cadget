@@ -1,4 +1,4 @@
-//! Cadorphin desktop shell. The Rust side only orchestrates: it runs the cadkit engine,
+//! Cadget desktop shell. The Rust side only orchestrates: it runs the cadkit engine,
 //! watches the project folder and serves files to the UI. All CAD work happens in cadkit.
 
 mod bridge;
@@ -611,7 +611,7 @@ fn build_menu(app: &tauri::App) -> tauri::Result<()> {
     let export = MenuItemBuilder::with_id("export", "&Export…").build(app)?;
     let quit = MenuItemBuilder::with_id("quit", "E&xit").build(app)?;
     let prefs = MenuItemBuilder::with_id("preferences", "&Preferences…").accelerator("CmdOrCtrl+,").build(app)?;
-    let about = MenuItemBuilder::with_id("about", "&About Cadorphin").build(app)?;
+    let about = MenuItemBuilder::with_id("about", "&About Cadget").build(app)?;
     let updates = MenuItemBuilder::with_id("check_updates", "Check for &Updates…").build(app)?;
     let file = SubmenuBuilder::new(app, "&File")
         .item(&new)
@@ -711,20 +711,20 @@ fn close_terminal(app: AppHandle, id: String) {
     app.state::<Terminals>().close(&id);
 }
 
-/// What to open at startup. `--no-project` or CADORPHIN_NO_PROJECT=1 starts on the start screen
+/// What to open at startup. `--no-project` or CADGET_NO_PROJECT=1 starts on the start screen
 /// (and doesn't reopen the last project); otherwise a folder given as the first argument or in
-/// CADORPHIN_PROJECT; otherwise the UI reopens the last project.
+/// CADGET_PROJECT; otherwise the UI reopens the last project.
 #[tauri::command]
 fn initial_project() -> Value {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let flag = |v: Result<String, std::env::VarError>| v.map(|s| !s.is_empty() && s != "0").unwrap_or(false);
-    if args.iter().any(|a| a == "--no-project") || flag(std::env::var("CADORPHIN_NO_PROJECT")) {
+    if args.iter().any(|a| a == "--no-project") || flag(std::env::var("CADGET_NO_PROJECT")) {
         return json!({"path": null, "restore": false});
     }
     let path = args
         .into_iter()
         .find(|a| !a.starts_with('-'))
-        .or_else(|| std::env::var("CADORPHIN_PROJECT").ok())
+        .or_else(|| std::env::var("CADGET_PROJECT").ok())
         .filter(|p| Path::new(p).is_dir());
     json!({"path": path, "restore": true})
 }
@@ -798,7 +798,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Cadorphin")
+        .expect("error while building Cadget")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<Terminals>().close_all(); // don't leave shells (or agents) running
@@ -820,7 +820,7 @@ mod tests {
         for good in ["model.py", "params.toml", "boards/x.step", "profiles/mine.json", "lib/a.py"] {
             assert_eq!(is_relevant(root, &root.join(good)).as_deref(), Some(good));
         }
-        for bad in [".cad/out/a.py", "__pycache__/a.py", "CLAUDE.md", "params.toml.tmp", ".venv/a.py", ".model.py.cadorphin.tmp"] {
+        for bad in [".cad/out/a.py", "__pycache__/a.py", "CLAUDE.md", "params.toml.tmp", ".venv/a.py", ".model.py.cadget.tmp"] {
             assert_eq!(is_relevant(root, &root.join(bad)), None, "{bad}");
         }
     }

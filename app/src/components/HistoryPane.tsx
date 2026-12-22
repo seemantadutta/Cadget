@@ -18,7 +18,7 @@ function when(ms: number): string {
 }
 
 function tooltip(s: HistoryStep, undone: boolean): string {
-  const lines = [s.label, `${s.by_app ? "Changed in Cadorphin" : "Changed by an agent or editor"}, ${new Date(s.time_ms).toLocaleString()}`];
+  const lines = [s.label, `${s.by_app ? "Changed in Cadget" : "Changed by an agent or editor"}, ${new Date(s.time_ms).toLocaleString()}`];
   if (s.files.length) lines.push(s.files.join(", "));
   if (s.built === false) lines.push("The model didn't build in this state");
   if (undone) lines.push("Undone: the next change you or an agent makes drops it");

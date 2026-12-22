@@ -80,11 +80,12 @@ const DEFAULTS: Settings = {
   customCommands: [],
 };
 
-const KEY = "cadorphin.settings";
+const KEY = "cadget.settings";
+const OLD_KEY = "cadjet.settings"; // the app's name for a day before its first release
 
 function load(): Settings {
   try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? "{}") };
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? "{}") };
   } catch {
     return { ...DEFAULTS };
   }

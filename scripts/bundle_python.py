@@ -110,9 +110,11 @@ def trim() -> None:
 def write_shims() -> None:
     """`cadkit` for the app's terminals. pip's own launchers hard-code the build machine's path."""
     shims = OUT / "shims"
-    shims.mkdir()
+    shims.mkdir(exist_ok=True)
     if WINDOWS:
-        (shims / "cadkit.cmd").write_text('@"%~dp0..\\python.exe" -E -s -m cadkit %*\r\n', encoding="ascii")
+        (shims / "cadkit.cmd").write_text('@"%~dp0..\\python.exe" -E -s -m cadkit %*\r\n', encoding="ascii", newline="")
+        # Git Bash, which Claude Code runs commands in, doesn't find .cmd files by their bare name
+        (shims / "cadkit").write_text('#!/bin/sh\nexec "$(dirname "$0")/../python.exe" -E -s -m cadkit "$@"\n', encoding="ascii", newline="\n")
     else:
         sh = shims / "cadkit"
         sh.write_text('#!/bin/sh\nexec "$(dirname "$0")/../bin/python3" -E -s -m cadkit "$@"\n', encoding="ascii")
@@ -125,6 +127,10 @@ def smoke_test() -> None:
     run(python_exe(), "-E", "-s", "-c", "import bd_warehouse.thread, bd_warehouse.fastener", env=env)
     with tempfile.TemporaryDirectory() as tmp:
         run(shim, "--version", env=env, shell=False)
+        git_bash = Path(os.environ.get("ProgramFiles", "")) / "Git" / "bin" / "bash.exe"
+        if WINDOWS and git_bash.exists():
+            bash_env = {**env, "PATH": f"{shim.parent}{os.pathsep}{env['PATH']}"}
+            run(git_bash, "-c", "cadkit --version", env=bash_env)
         run(shim, "new", "demo", "--template", "enclosure", cwd=tmp, env=env)
         run(shim, "check", cwd=Path(tmp) / "demo", env=env)
         run(shim, "export", "--format", "3mf", cwd=Path(tmp) / "demo", env=env)

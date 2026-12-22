@@ -782,7 +782,8 @@ pub fn run() {
         .manage(Terminals::default())
         .setup(|app| {
             // Here rather than in .manage(): release builds find their bundled Python in the resources folder
-            let resources = app.path().resource_dir().ok();
+            // On Windows Tauri returns it with a `\\?\` prefix, which cmd can't run cadkit's launcher from
+            let resources = app.path().resource_dir().ok().map(|p| clean_path(&p).unwrap_or(p));
             app.manage(AppState {
                 python: PythonCmd::discover(resources.as_deref()),
                 engine: Mutex::new(None),
@@ -809,7 +810,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{claude_project_dir_name, is_relevant, is_uuid, menu_text, param_cause, valid_folder_name};
+    use super::{claude_project_dir_name, clean_path, is_relevant, is_uuid, menu_text, param_cause, valid_folder_name};
     use crate::history::Cause;
     use serde_json::json;
     use std::path::Path;
@@ -823,6 +824,14 @@ mod tests {
         for bad in [".cad/out/a.py", "__pycache__/a.py", "CLAUDE.md", "params.toml.tmp", ".venv/a.py", ".model.py.cadget.tmp"] {
             assert_eq!(is_relevant(root, &root.join(bad)), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn clean_paths_have_no_windows_prefix() {
+        let raw = std::env::temp_dir().canonicalize().unwrap(); // has the prefix on Windows
+        let clean = clean_path(&raw).unwrap();
+        assert!(!clean.to_string_lossy().starts_with(r"\\?\"), "{clean:?}");
+        assert_eq!(clean.canonicalize().unwrap(), raw);
     }
 
     #[test]

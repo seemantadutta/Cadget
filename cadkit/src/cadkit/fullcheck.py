@@ -168,7 +168,7 @@ def thin_walls(name: str, body: Body, min_wall: float, nozzle: float) -> list[Pr
 
 
 def small_features(name: str, body: Body, nozzle: float) -> list[Problem]:
-    """Holes narrower than two nozzle widths may close up; pins that thin may not print."""
+    """Holes and slots narrower than two nozzle widths may close up; pins that thin may not print."""
     from .topology import describe, mesh_faces
 
     _, _, _, _, centroids = mesh_faces(body.shape, 0.005, 0.4)
@@ -181,7 +181,14 @@ def small_features(name: str, body: Body, nozzle: float) -> list[Problem]:
             problems.append(Problem("warning", "small_feature",
                                     f"Small hole: {name}, Ø{h['diameter']:g} mm, may close up when printed (under {limit:g} mm)",
                                     body=name, location=[x, y, z]))
+    in_holes = {fid for h in topo["features"] for fid in h["faces"]}
     for f in topo["faces"]:
+        # A concave wall that goes half way round is the round end of a slot; less is only a fillet.
+        if f["type"] == "cylinder" and f.get("concave") and f["id"] not in in_holes and f["sweep_deg"] > 170 and f["radius"] * 2 < limit:
+            x, y, z = f["center"]
+            problems.append(Problem("warning", "small_feature",
+                                    f"Narrow slot: {name}, {2 * f['radius']:g} mm wide, may close up when printed (under {limit:g} mm)",
+                                    body=name, location=[x, y, z]))
         if f["type"] == "cylinder" and f.get("concave") is False and f.get("radius", 99) * 2 < limit:
             x, y, z = f["center"]
             problems.append(Problem("warning", "small_feature",

@@ -21,7 +21,8 @@ jobs:
           - { os: ubuntu-latest, python: "3.11" } # oldest supported (build123d 0.13 needs 3.11)
           - { os: ubuntu-latest, python: "3.12" }
           - { os: windows-latest, python: "3.12" }
-          - { os: macos-latest, python: "3.12" }
+          # Paused 2026-12: GitHub often has no Mac free, which failed good pull requests
+          # - { os: macos-latest, python: "3.12" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

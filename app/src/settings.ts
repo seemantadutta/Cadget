@@ -81,7 +81,7 @@ const DEFAULTS: Settings = {
 };
 
 const KEY = "cadget.settings";
-const OLD_KEY = "cadorphin.settings"; // the app's name until 1.2.0
+const OLD_KEY = "cadjet.settings"; // the app's name for a day before its first release
 
 function load(): Settings {
   try {

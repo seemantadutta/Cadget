@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import math
 import struct
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -149,6 +150,7 @@ def _type_name(shape) -> str:
 def _describe_face(fid: int, face, point: list[float] | None) -> dict[str, Any]:
     from build123d import Vector
     from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepTools import BRepTools
     from OCP.GeomAbs import GeomAbs_Cone, GeomAbs_Cylinder, GeomAbs_Sphere, GeomAbs_Torus
 
     bb = face.bounding_box()
@@ -175,6 +177,8 @@ def _describe_face(fid: int, face, point: list[float] | None) -> dict[str, Any]:
         d["axis"] = {"point": [_r(loc.X()), _r(loc.Y()), _r(loc.Z())], "dir": [_r(direction.X()), _r(direction.Y()), _r(direction.Z())]}
         if kind == GeomAbs_Cylinder:
             d["radius"] = _r(geom.Radius())
+            u0, u1, _, _ = BRepTools.UVBounds_s(face.wrapped)
+            d["sweep_deg"] = _r(math.degrees(u1 - u0))  # how far round it goes: 360 is a full cylinder
             if "normal" in d:
                 # Concave (the normal points at the axis) means a hole or pocket wall; convex, a boss.
                 p = Vector(*d.get("point", d["center"]))
@@ -221,41 +225,85 @@ def _describe_edge(eid: int, edge, faces: list[int]) -> dict[str, Any]:
     return d
 
 
-def _holes(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Concave cylinders, merged when they share an axis and radius (OCCT often splits a hole
-    wall into two half-cylinders), then grouped into sets of identical holes."""
-    walls = [f for f in faces if f["type"] == "cylinder" and f.get("concave")]
-    holes: list[dict[str, Any]] = []
+HOLE_SHARE = 0.75  # a wall must go at least this far round its axis to be a hole (the viewer uses the same)
 
-    def same_axis(a: dict[str, Any], b: dict[str, Any]) -> bool:
-        da, db = a["axis"]["dir"], b["axis"]["dir"]
-        if abs(abs(sum(x * y for x, y in zip(da, db))) - 1) > 1e-3:
-            return False
-        pa, pb = a["axis"]["point"], b["axis"]["point"]
-        diff = [q - p for p, q in zip(pa, pb)]
-        along = sum(x * y for x, y in zip(diff, da))
-        off = math.sqrt(max(0.0, sum(x * x for x in diff) - along * along))
-        return off < 1e-3
 
+@dataclass
+class _Wall:
+    """A concave cylindrical face: its axis (not rounded), where it starts and ends along it, and
+    the directions from the axis that it covers, about every 2.5 degrees."""
+
+    id: int
+    radius: float
+    point: Any
+    dir: Any
+    along: tuple[float, float]
+    around: list[Any]
+
+
+def _wall(fid: int, face) -> _Wall:
+    from build123d import Vector
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.BRepTools import BRepTools
+
+    cylinder = BRepAdaptor_Surface(face.wrapped).Cylinder()
+    pos = cylinder.Position()
+    x, y = Vector(pos.XDirection()), Vector(pos.YDirection())
+    # On a cylinder, U is the angle around the axis and V the distance along it.
+    u0, u1, v0, v1 = BRepTools.UVBounds_s(face.wrapped)
+    n = max(1, math.ceil(math.degrees(u1 - u0) / 2.5))
+    angles = [u0 + (u1 - u0) * (i + 0.5) / n for i in range(n)]
+    return _Wall(fid, cylinder.Radius(), Vector(pos.Location()), Vector(pos.Direction()), (v0, v1),
+                 [x * math.cos(t) + y * math.sin(t) for t in angles])
+
+
+def _share_around(walls: list[_Wall]) -> float:
+    """How much of the full turn these walls (on one axis) cover together, 0 to 1."""
+    x = walls[0].around[0]
+    y = walls[0].dir.cross(x)
+    bins = 72
+    return len({int((math.atan2(d.dot(y), d.dot(x)) / (2 * math.pi) % 1) * bins) % bins for w in walls for d in w.around}) / bins
+
+
+def _holes(walls: list[_Wall]) -> list[dict[str, Any]]:
+    """The holes these concave cylinders make, grouped into sets of identical holes.
+
+    Walls that share an axis and radius and join up are one hole (OCCT often splits a hole wall
+    into two half-cylinders); with a space between them they are separate holes. A wall that goes
+    less than HOLE_SHARE of the way round is a slot end, a groove or a fillet, not a hole."""
+    axes: list[list[_Wall]] = []
     for w in walls:
-        for h in holes:
-            if abs(h["radius"] - w["radius"]) < 1e-3 and same_axis(h["_wall"], w):
-                h["faces"].append(w["id"])
-                h["_extent"] += [w["bbox"][0], w["bbox"][1]]
+        for others in axes:
+            o = others[0]
+            off = w.point - o.point
+            if (abs(o.radius - w.radius) < 1e-3 and abs(abs(o.dir.dot(w.dir)) - 1) < 1e-6
+                    and (off - o.dir * off.dot(o.dir)).length < 1e-3):
+                others.append(w)
                 break
         else:
-            holes.append({"faces": [w["id"]], "radius": w["radius"], "_wall": w, "_extent": [w["bbox"][0], w["bbox"][1]]})
+            axes.append([w])
+
+    found = []  # (walls, start, end) along the first wall's axis
+    for on_axis in axes:
+        o = on_axis[0]
+        spans = []
+        for w in on_axis:
+            # Each wall measures from its own axis point, maybe in the opposite direction.
+            t0, t1 = sorted((w.point + w.dir * v - o.point).dot(o.dir) for v in w.along)
+            spans.append((t0, t1, w))
+        joined: list[tuple[list[_Wall], float, float]] = []
+        for t0, t1, w in sorted(spans, key=lambda s: s[:2]):
+            if joined and t0 <= joined[-1][2] + 0.01:
+                ws, start, end = joined[-1]
+                joined[-1] = ([*ws, w], start, max(end, t1))
+            else:
+                joined.append(([w], t0, t1))
+        found += [(o, *j) for j in joined if _share_around(j[0]) >= HOLE_SHARE]
 
     out = []
-    for i, h in enumerate(holes):
-        u = h["_wall"]["axis"]["dir"]
-        a = h["_wall"]["axis"]["point"]
-        # Project the walls' bounding-box corners on the axis to get its depth and middle.
-        ts = [sum((p[k] - a[k]) * u[k] for k in range(3)) for p in h["_extent"]]
-        t0, t1 = min(ts), max(ts)
-        mid = [_r(a[k] + u[k] * (t0 + t1) / 2) for k in range(3)]
-        out.append({"kind": "hole", "id": i, "faces": h["faces"], "diameter": _r(2 * h["radius"]),
-                    "depth": _r(t1 - t0), "axis_dir": u, "center": mid})
+    for i, (o, ws, t0, t1) in enumerate(sorted(found, key=lambda f: min(w.id for w in f[1]))):
+        out.append({"kind": "hole", "id": i, "faces": sorted(w.id for w in ws), "diameter": _r(2 * o.radius),
+                    "depth": _r(t1 - t0), "axis_dir": _vec(o.dir), "center": _vec(o.point + o.dir * ((t0 + t1) / 2))})
 
     # Identical holes: same diameter, depth and axis direction.
     groups: list[list[dict[str, Any]]] = []
@@ -287,12 +335,13 @@ def describe(name: str, shape, centroids: list[list[float] | None]) -> dict[str,
             if i is not None and fid not in adjacent[i]:
                 adjacent[i].append(fid)
     face_d = [_describe_face(i, f, centroids[i] if i < len(centroids) else None) for i, f in enumerate(faces)]
+    walls = [_wall(d["id"], faces[d["id"]]) for d in face_d if d["type"] == "cylinder" and d.get("concave")]
     edge_d = []
     for i, e in enumerate(edges):
         if len(adjacent[i]) < 2:
             continue  # a seam (a cylinder meeting itself): not a real edge, never drawn or picked
         edge_d.append(_describe_edge(i, e, adjacent[i]))
-    return {"body": name, "units": "mm", "faces": face_d, "edges": edge_d, "features": _holes(face_d)}
+    return {"body": name, "units": "mm", "faces": face_d, "edges": edge_d, "features": _holes(walls)}
 
 
 def write_viewer_files(name: str, body: Body, glb_path: Path, linear: float, angular: float) -> Path:

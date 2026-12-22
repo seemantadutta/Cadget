@@ -60,7 +60,7 @@ Runs `model.py` and writes one GLB per valid body to `.cad/out/<body>.glb`, plus
   - Below the minimum wall: a warning.
   - Thinner than the nozzle over 3 mm or more: an error, because that wall will not print.
   - A smaller region thinner than the nozzle (a sliver where two curves meet, say) is a warning: the slicer simply leaves it out.
-- **Small features.** Holes narrower than two nozzle widths may close up, and pins that thin may not print. Both are warnings.
+- **Small features.** Holes and slots narrower than two nozzle widths may close up, and pins that thin may not print. Both are warnings.
 - **Renders.** `iso`, `top`, `front` and `right` views of all bodies, plus `section`: a front view cut through the middle, with the cut faces in red. They are written to `.cad/renders/*.png` (800 x 600), replacing the previous ones, and listed in `renders`. They are drawn in software, so they work without a display. When no body changed since the last full check, the existing renders are kept.
 
 Results for bodies whose geometry didn't change since an earlier run are reused from `.cad/cache/` (see [architecture.md](architecture.md#the-rebuild-loop-m2)). Deleting that folder is always safe.

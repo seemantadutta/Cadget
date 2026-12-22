@@ -31,8 +31,7 @@ impl PythonCmd {
     /// CADJET_PYTHON wins; then the repo's .venv (dev builds), the Python bundled under
     /// `resources` (release builds), and finally `python` on PATH.
     pub fn discover(resources: Option<&Path>) -> Self {
-        // The app was called Cadorphin until 1.2.0; keep a Python set up under that name working.
-        if let Ok(p) = std::env::var("CADJET_PYTHON").or_else(|_| std::env::var("CADORPHIN_PYTHON")) {
+        if let Ok(p) = std::env::var("CADJET_PYTHON") {
             if !p.trim().is_empty() {
                 return Self::user(PathBuf::from(p));
             }

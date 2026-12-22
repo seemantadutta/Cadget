@@ -80,7 +80,7 @@ const DEFAULTS: Settings = {
   customCommands: [],
 };
 
-const KEY = "cadjet.settings";
+const KEY = "cadget.settings";
 const OLD_KEY = "cadorphin.settings"; // the app's name until 1.2.0
 
 function load(): Settings {

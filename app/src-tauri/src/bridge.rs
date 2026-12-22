@@ -71,7 +71,7 @@ pub fn advertise(bridge: &Bridge, root: &Path) {
     }
 }
 
-/// Removes `root/.cad/engine.json`, unless another Cadjet window has since claimed the project.
+/// Removes `root/.cad/engine.json`, unless another Cadget window has since claimed the project.
 pub fn withdraw(bridge: &Bridge, root: &Path) {
     let path = root.join(".cad").join(FILE);
     let ours = std::fs::read_to_string(&path)

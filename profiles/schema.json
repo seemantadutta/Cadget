@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:cadjet:printer-profile-schema",
+  "$id": "urn:cadget:printer-profile-schema",
   "title": "Printer profile",
   "type": "object",
   "required": ["id", "name", "build_volume_mm", "plate_mm", "nozzle_diameters_mm"],

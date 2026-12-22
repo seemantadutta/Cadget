@@ -9,7 +9,7 @@
 //! descendant is in it. The handle is never closed on purpose: Windows closes it when the app's
 //! process ends, however it ends, and that ends the whole tree.
 //!
-//! The trade-off: a program started from a Cadjet terminal also closes with the app, even a
+//! The trade-off: a program started from a Cadget terminal also closes with the app, even a
 //! GUI program such as an editor. That is the same as closing any terminal window.
 
 #[cfg(windows)]
@@ -26,7 +26,7 @@ pub fn kill_children_with_app() {
     unsafe {
         let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
         if job.is_null() {
-            eprintln!("cadjet: could not create a job object; terminals may outlive a crash");
+            eprintln!("cadget: could not create a job object; terminals may outlive a crash");
             return;
         }
         let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = zeroed();
@@ -38,7 +38,7 @@ pub fn kill_children_with_app() {
             size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
         );
         if ok == 0 || AssignProcessToJobObject(job, GetCurrentProcess()) == 0 {
-            eprintln!("cadjet: could not join a job object; terminals may outlive a crash");
+            eprintln!("cadget: could not join a job object; terminals may outlive a crash");
         }
         // `job` is intentionally leaked; see the module docs.
     }

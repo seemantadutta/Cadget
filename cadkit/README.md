@@ -1,6 +1,6 @@
 # cadkit
 
-The CAD engine behind Cadjet. It runs a project's `model.py` (build123d), checks the result and exports it.
+The CAD engine behind Cadget. It runs a project's `model.py` (build123d), checks the result and exports it.
 The desktop app and coding agents both use the same CLI.
 
 ```

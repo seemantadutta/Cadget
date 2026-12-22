@@ -21,7 +21,8 @@ jobs:
       matrix:
         include:
           - { name: Windows x64, os: windows-latest }
-          - { name: macOS Apple Silicon, os: macos-latest }
+          # Paused 2026-12, see docs/releasing.md
+          # - { name: macOS Apple Silicon, os: macos-latest }
     steps:
       - uses: actions/checkout@v4
 
@@ -81,8 +82,6 @@ jobs:
             ## Install
 
             **Windows:** download the file ending in `_x64-setup.exe` and run it. It installs for your user only, no admin rights needed. The installer isn't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
-
-            **macOS (Apple Silicon):** download the `.dmg` and drag Cadget to Applications. The app isn't notarized yet, so the first time you open it macOS blocks it: open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Cadget.app` once.
 
             Cadget includes its own Python and CAD engine. For the agent loop, install a coding agent such as [Claude Code](https://claude.com/claude-code) separately.
 

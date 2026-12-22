@@ -1,6 +1,12 @@
 # Releasing Cadget
 
-Releases are built by `.github/workflows/release.yml` on Windows x64 and macOS (Apple Silicon).
+Releases are built by `.github/workflows/release.yml` on Windows x64.
+
+**macOS is paused** (since 2026-12), because GitHub often had no Mac free. To bring it back, uncomment
+the `macos-latest` lines in `release.yml` and `ci.yml`, put macOS back in the README's Download section,
+and add this to the release notes:
+
+> **macOS (Apple Silicon):** download the `.dmg` and drag Cadget to Applications. The app isn't notarized yet, so the first time you open it macOS blocks it: open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Cadget.app` once.
 
 ## What a release contains
 

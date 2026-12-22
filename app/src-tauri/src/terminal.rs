@@ -1,5 +1,5 @@
 //! Terminal tabs: the user's own shell in a PTY, started in the project folder.
-//! Cadjet does not assume any particular agent; the user runs whatever they like here.
+//! Cadget does not assume any particular agent; the user runs whatever they like here.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -203,7 +203,7 @@ mod tests {
         let deadline = Instant::now() + Duration::from_secs(30);
         let mut seen = String::new();
         let mut typed = false;
-        while Instant::now() < deadline && !seen.contains("cadjet-42-ok") {
+        while Instant::now() < deadline && !seen.contains("cadget-42-ok") {
             if let Ok(s) = rx.recv_timeout(Duration::from_millis(200)) {
                 // Windows ConPTY asks for the cursor position and waits for the answer,
                 // which a real terminal (xterm.js in the app) sends automatically.
@@ -214,13 +214,13 @@ mod tests {
                 seen.push_str(&s);
             } else if !typed && !seen.is_empty() {
                 typed = true;
-                writer.write_all(b"echo cadjet-$((6*7))-ok\r").unwrap(); // bash/zsh arithmetic
-                writer.write_all(b"echo cadjet-$(6*7)-ok\r").unwrap(); // PowerShell subexpression
+                writer.write_all(b"echo cadget-$((6*7))-ok\r").unwrap(); // bash/zsh arithmetic
+                writer.write_all(b"echo cadget-$(6*7)-ok\r").unwrap(); // PowerShell subexpression
                 writer.flush().unwrap();
             }
         }
         let _ = child.kill();
-        assert!(seen.contains("cadjet-42-ok"), "shell output was:\n{seen}");
+        assert!(seen.contains("cadget-42-ok"), "shell output was:\n{seen}");
     }
 
     #[test]

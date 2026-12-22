@@ -171,7 +171,7 @@ export function summarize(picks: Pick[], topos: Map<string, Topo>, measurement: 
   // One item's own description already gives its size.
   const measured = measurement && picks.length > 1 ? `. ${measurementText(measurement, "mm")}` : "";
   const what = pickedText(picks, topos) + measured;
-  return `[Selected in the Cadjet viewer: ${what}. Details: .cad/selection.json, picture: .cad/selection.png]`;
+  return `[Selected in the Cadget viewer: ${what}. Details: .cad/selection.json, picture: .cad/selection.png]`;
 }
 
 function shortPick(topo: Topo, p: Pick): string {
@@ -211,7 +211,7 @@ function measurementForFile(m: Measurement) {
 export function selectionFile(picks: Pick[], topos: Map<string, Topo>, measurement: Measurement | null = null) {
   return {
     about:
-      "What the user picked in the Cadjet viewer. Units are mm, Z is up. Find the matching feature in model.py " +
+      "What the user picked in the Cadget viewer. Units are mm, Z is up. Find the matching feature in model.py " +
       "(usually a parameter) instead of hard-coding these coordinates. Face and edge ids are only valid for the current build.",
     summary: summarize(picks, topos, measurement),
     ...(measurement ? { measurement: measurementForFile(measurement) } : {}),

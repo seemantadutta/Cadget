@@ -5,6 +5,6 @@ from .fncache import cached
 from .params import Params, load_params
 
 __version__ = "1.2.0"
-APP_NAME = "Cadjet"
+APP_NAME = "Cadget"
 
 __all__ = ["Body", "cached", "Params", "load_params", "__version__", "APP_NAME"]

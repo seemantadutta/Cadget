@@ -1,2 +1,2 @@
 /** Product name, shared with cadkit/src/cadkit/__init__.py. */
-export const APP_NAME = "Cadjet";
+export const APP_NAME = "Cadget";

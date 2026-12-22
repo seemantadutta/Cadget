@@ -1,6 +1,6 @@
 /**
  * Well-known agent CLIs. Each entry only builds the command typed into a normal terminal;
- * Cadjet works the same with any agent (or none). Add entries here, or use "Custom command…".
+ * Cadget works the same with any agent (or none). Add entries here, or use "Custom command…".
  *
  * `start` begins a new conversation and `resume` continues the previous one in the project folder.
  * Only Claude Code lets us choose the session id up front, so it is the only one that stores an

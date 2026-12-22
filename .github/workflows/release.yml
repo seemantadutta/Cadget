@@ -74,7 +74,7 @@ jobs:
           projectPath: app
           args: --config src-tauri/tauri.release.conf.json
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
-          releaseName: Cadjet v__VERSION__
+          releaseName: Cadget v__VERSION__
           releaseDraft: true
           prerelease: false
           releaseBody: |
@@ -82,17 +82,17 @@ jobs:
 
             **Windows:** download the file ending in `_x64-setup.exe` and run it. It installs for your user only, no admin rights needed. The installer isn't code-signed yet, so Windows SmartScreen may warn you: choose **More info → Run anyway**.
 
-            **macOS (Apple Silicon):** download the `.dmg` and drag Cadjet to Applications. The app isn't notarized yet, so the first time you open it macOS blocks it: open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Cadjet.app` once.
+            **macOS (Apple Silicon):** download the `.dmg` and drag Cadget to Applications. The app isn't notarized yet, so the first time you open it macOS blocks it: open **System Settings → Privacy & Security**, scroll down and choose **Open Anyway**. Or run `xattr -dr com.apple.quarantine /Applications/Cadget.app` once.
 
-            Cadjet includes its own Python and CAD engine. For the agent loop, install a coding agent such as [Claude Code](https://claude.com/claude-code) separately.
+            Cadget includes its own Python and CAD engine. For the agent loop, install a coding agent such as [Claude Code](https://claude.com/claude-code) separately.
 
-            Later versions install themselves: Cadjet checks for updates at startup, and from **Help → Check for Updates…**.
+            Later versions install themselves: Cadget checks for updates at startup, and from **Help → Check for Updates…**.
 
       - name: Keep the installers (manual runs)
         if: ${{ !startsWith(github.ref, 'refs/tags/') }}
         uses: actions/upload-artifact@v4
         with:
-          name: cadjet-${{ runner.os }}
+          name: cadget-${{ runner.os }}
           path: |
             app/src-tauri/target/release/bundle/nsis/*.exe
             app/src-tauri/target/release/bundle/dmg/*.dmg

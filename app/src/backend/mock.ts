@@ -51,7 +51,7 @@ class FakeShell {
   ) {}
 
   start(command?: string) {
-    this.emit("Cadjet preview: this is a pretend shell (the real app runs your own shell here).\r\n");
+    this.emit("Cadget preview: this is a pretend shell (the real app runs your own shell here).\r\n");
     this.prompt();
     if (command) this.input(command + "\r");
   }

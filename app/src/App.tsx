@@ -17,7 +17,9 @@ import { projectKey, settings, type ProjectAgent, type ThemeChoice } from "./set
 import { agentFor, findAgent, type AgentDef } from "./terminal/agents";
 import { useProject } from "./state/useProject";
 import type { NewProjectOptions } from "./backend/types";
-import { selectionFile, summarize, type Pick, type Topo } from "./viewer/topo";
+import { measurementText, formatBox, type DisplayUnits } from "./viewer/units";
+import type { Measurement } from "./viewer/measure";
+import { pickedText, selectionFile, summarize, type Pick, type Topo } from "./viewer/topo";
 import type { ControlsMode } from "./viewer/Viewer";
 import { ViewerPane } from "./viewer/ViewerPane";
 
@@ -65,6 +67,7 @@ export function App() {
   const startAgent = useRef<string | null>(null);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(settings.get("theme"));
   const [controls, setControls] = useState<ControlsMode>(settings.get("controls"));
+  const [units, setUnits] = useState<DisplayUnits>(settings.get("displayUnits"));
   /** Read-only document tabs: text files, or images (renders) as blob URLs. */
   const [openFiles, setOpenFiles] = useState<{ path: string; text?: string; image?: string }[]>([]);
   const [activeFile, setActiveFile] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function App() {
   const [updateCheck, setUpdateCheck] = useState(0); // bumped by Help → Check for Updates…
   // Point-and-fix: what is picked in the viewer, and whether its reference still has to be pasted
   // into a terminal (it is pasted once, the next time a terminal gets focus).
-  const [selection, setSelection] = useState<{ picks: Pick[]; summary: string; pasted: boolean } | null>(null);
+  const [selection, setSelection] = useState<{ what: string; measurement: Measurement | null; pasted: boolean } | null>(null);
   const pendingPaste = useRef<string | null>(null);
   const pasteFns = useRef(new Map<string, (text: string) => void>());
   const [clearSelection, setClearSelection] = useState(0);
@@ -102,8 +105,8 @@ export function App() {
     if (!shown.length) return null;
     const min = [0, 1, 2].map((i) => Math.min(...shown.map((b) => b.bbox_min[i])));
     const max = [0, 1, 2].map((i) => Math.max(...shown.map((b) => b.bbox_min[i] + b.bbox[i])));
-    return max.map((v, i) => (v - min[i]).toFixed(1)).join(" × ") + " mm";
-  }, [bodies, hidden]);
+    return formatBox(max.map((v, i) => v - min[i]), units);
+  }, [bodies, hidden, units]);
 
   const toggleBody = (name: string) =>
     setHidden((h) => {
@@ -334,7 +337,7 @@ export function App() {
   const viewerBodiesRef = useRef(state.viewerBodies);
   viewerBodiesRef.current = state.viewerBodies;
   const onSelection = useCallback(
-    (picks: Pick[], capture: () => string) => {
+    (picks: Pick[], measurement: Measurement | null, capture: () => string) => {
       if (!picks.length) {
         setSelection(null);
         pendingPaste.current = null;
@@ -343,10 +346,10 @@ export function App() {
       }
       const topos = new Map<string, Topo>();
       for (const b of viewerBodiesRef.current) if (b.topo) topos.set(b.name, b.topo);
-      const summary = summarize(picks, topos);
-      setSelection({ picks, summary, pasted: false });
+      const summary = summarize(picks, topos, measurement);
+      setSelection({ what: pickedText(picks, topos), measurement, pasted: false });
       pendingPaste.current = summary;
-      const file = { ...selectionFile(picks, topos), screenshot: ".cad/selection.png" };
+      const file = { ...selectionFile(picks, topos, measurement), screenshot: ".cad/selection.png" };
       void backend
         .writeSelection(JSON.stringify(file, null, 2), dataUrlBytes(capture()))
         .catch((e) => log("error", `Could not save the selection: ${String(e)}`));
@@ -520,6 +523,7 @@ export function App() {
                     bboxText={bboxText}
                     theme={theme}
                     controlsMode={controls}
+                    units={units}
                     onSelection={onSelection}
                     clearSignal={clearSelection}
                     markers={markers}
@@ -537,7 +541,10 @@ export function App() {
                   />
                   {selection && (
                     <div className="selection-chip" role="status">
-                      <span className="selection-what">{selection.summary.replace(/^\[Selected in the Cadorphin viewer: /, "").replace(/\. Details:.*$/, "")}</span>
+                      <div className="selection-text">
+                        <span className="selection-what">{selection.what}</span>
+                        {selection.measurement && <span className="selection-measure">{measurementText(selection.measurement, units)}</span>}
+                      </div>
                       <span className="muted small">
                         {selection.pasted ? "Added to your prompt" : "Click in the terminal to refer to it"} · Esc clears
                       </span>
@@ -636,6 +643,7 @@ export function App() {
           project={state.project}
           theme={themeChoice}
           controls={controls}
+          units={units}
           onTheme={(t) => {
             setThemeChoice(t);
             settings.set("theme", t);
@@ -643,6 +651,10 @@ export function App() {
           onControls={(m) => {
             setControls(m);
             settings.set("controls", m);
+          }}
+          onUnits={(u) => {
+            setUnits(u);
+            settings.set("displayUnits", u);
           }}
           onPrinter={setPrinter}
           onClose={closeDialog}

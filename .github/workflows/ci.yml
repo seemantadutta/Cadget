@@ -45,7 +45,7 @@ jobs:
           cadkit export --format 3mf
 
   frontend:
-    name: frontend (typecheck, lint, build)
+    name: frontend (typecheck, lint, test, build)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -60,6 +60,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm test
       - run: npm run build
 
   desktop:

@@ -1,3 +1,4 @@
+import type { DisplayUnits } from "./viewer/units";
 import type { ControlsMode, Projection } from "./viewer/Viewer";
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -42,6 +43,8 @@ interface Settings {
   buildCacheMb: number;
   controls: ControlsMode;
   projection: Projection;
+  /** How the viewer shows measurements. Models, project files and what the agent gets stay in mm. */
+  displayUnits: DisplayUnits;
   theme: ThemeChoice;
   bottomPanelOpen: boolean;
   bottomPanelHeight: number;
@@ -69,6 +72,7 @@ const DEFAULTS: Settings = {
   buildCacheMb: 500,
   controls: "orbit",
   projection: "perspective",
+  displayUnits: "mm",
   theme: "system",
   bottomPanelOpen: true,
   bottomPanelHeight: 280,

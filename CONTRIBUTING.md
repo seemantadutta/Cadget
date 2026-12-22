@@ -19,7 +19,7 @@ The tests run real models through the CLI and take about a minute.
 ```sh
 cd app
 npm install
-npm run typecheck && npm run lint && npm run build
+npm run typecheck && npm run lint && npm test && npm run build
 npm run dev                                 # UI in a browser with fixture data (MockBackend)
 ```
 

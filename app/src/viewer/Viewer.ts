@@ -6,7 +6,9 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
+import { measure, type Measurement } from "./measure";
 import type { Pick, Topo } from "./topo";
+import { measurementValue, type DisplayUnits } from "./units";
 
 export type ViewName = "iso" | "top" | "front" | "right";
 export type Projection = "perspective" | "orthographic";
@@ -28,6 +30,9 @@ export interface ViewerTheme {
   gridCenter: string;
   edge: string;
   accent: string;
+  /** The measurement label: text on a panel. */
+  text: string;
+  panel: string;
 }
 
 const PICK_PX = 7; // how close (CSS px) the cursor must be to an edge to pick it instead of the face
@@ -87,12 +92,15 @@ export class Viewer {
   private readonly highlightLayer = new THREE.Group();
   private readonly markerLayer = new THREE.Group(); // problem markers, world space
   private picks: Pick[] = [];
+  private measurement: Measurement | null = null; // of the picks, in mm
+  private measureLabel: { sprite: THREE.Sprite; width: number; height: number } | null = null; // size in CSS px
+  private units: DisplayUnits = "mm";
   private hover: Pick | null = null;
   private press: { x: number; y: number; box: boolean; moved: boolean } | null = null;
   private boxEl: HTMLDivElement | null = null;
   private hoverFrame = 0;
   /** Called whenever the selection changes (by the user, or cleared because the model rebuilt). */
-  onSelectionChange: ((picks: Pick[]) => void) | null = null;
+  onSelectionChange: ((picks: Pick[], measurement: Measurement | null) => void) | null = null;
 
   constructor(private readonly container: HTMLElement, theme: ViewerTheme) {
     this.theme = theme;
@@ -197,11 +205,8 @@ export class Viewer {
     // Face and edge ids belong to one build of a body: keep picks only on bodies that didn't change.
     this.hover = null;
     const picks = this.picks.filter((p) => keep.has(p.body));
-    if (picks.length !== this.picks.length) {
-      this.picks = picks;
-      this.onSelectionChange?.(picks);
-    }
-    this.refreshHighlights();
+    if (picks.length !== this.picks.length) this.setPicks(picks);
+    else this.refreshHighlights();
     this.updateGrid();
     if (!this.hasFitted && bodies.length) {
       this.setView("iso");
@@ -242,11 +247,8 @@ export class Viewer {
       b.root.visible = visible;
       if (b.edges) b.edges.lines.visible = visible;
     }
-    if (!visible && this.picks.some((p) => p.body === name)) {
-      this.picks = this.picks.filter((p) => p.body !== name);
-      this.onSelectionChange?.(this.picks);
-    }
-    this.refreshHighlights();
+    if (!visible && this.picks.some((p) => p.body === name)) this.setPicks(this.picks.filter((p) => p.body !== name));
+    else this.refreshHighlights();
     this.invalidate();
   }
 
@@ -294,17 +296,25 @@ export class Viewer {
   }
 
   clearSelection() {
-    if (!this.picks.length) return;
-    this.picks = [];
-    this.refreshHighlights();
-    this.onSelectionChange?.([]);
+    if (this.picks.length) this.setPicks([]);
   }
 
-  /** The current view as a PNG data URL, highlights included (for .cad/selection.png). */
+  /** The current view as a PNG data URL, highlights included (for .cad/selection.png). Its label is in mm, like everything the agent gets. */
   capture(): string {
+    const shown = this.units;
+    this.setUnits("mm");
     this.needsRender = true;
     this.renderFrame();
-    return this.renderer.domElement.toDataURL("image/png");
+    const png = this.renderer.domElement.toDataURL("image/png");
+    this.setUnits(shown);
+    return png;
+  }
+
+  /** The units on the measurement label. */
+  setUnits(units: DisplayUnits) {
+    if (units === this.units) return;
+    this.units = units;
+    if (this.measurement) this.refreshHighlights();
   }
 
   private visibleBodies(): [string, LoadedBody][] {
@@ -410,15 +420,78 @@ export class Viewer {
 
   private setPicks(next: Pick[]) {
     this.picks = next;
+    this.measurement = this.measurePicks();
     this.refreshHighlights();
-    this.onSelectionChange?.(next);
+    this.onSelectionChange?.(next, this.measurement);
+  }
+
+  private measurePicks(): Measurement | null {
+    const topos = new Map<string, Topo>();
+    for (const [name, b] of this.bodies) if (b.topo) topos.set(name, b.topo);
+    return measure(this.picks, topos, (body, id) => {
+      for (const mesh of this.bodies.get(body)?.meshes ?? []) {
+        const tris = faceTriangles(mesh, id);
+        if (tris) return tris;
+      }
+      return null;
+    });
+  }
+
+  /** The measurement: a dashed line between the two points and a label, both in front of the model. */
+  private drawMeasurement(m: Measurement, w: number, h: number) {
+    if (m.from && m.to) {
+      const length = Math.hypot(...m.from.map((v, i) => v - m.to![i]));
+      if (length > 1e-3) {
+        const geo = new LineSegmentsGeometry().setPositions([...m.from, ...m.to]);
+        const dash = length / 21; // starts and ends on a dash
+        const under = new LineMaterial({ color: new THREE.Color(this.theme.panel), linewidth: 5, depthTest: false, transparent: true });
+        const over = new LineMaterial({
+          color: new THREE.Color(this.theme.text),
+          linewidth: 2,
+          depthTest: false,
+          transparent: true,
+          dashed: true,
+          dashSize: dash,
+          gapSize: dash,
+        });
+        for (const [i, mat] of [under, over].entries()) {
+          mat.resolution.set(w, h);
+          const line = new LineSegments2(geo, mat);
+          line.computeLineDistances();
+          line.renderOrder = 11 + i;
+          this.highlightLayer.add(line);
+        }
+      }
+    }
+    const { texture, width, height } = measureTexture(measurementValue(m, this.units), this.theme);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true, toneMapped: false }));
+    sprite.position.set(...m.at);
+    sprite.center.set(0.5, -0.35); // above the point, so it doesn't cover a short line
+    sprite.renderOrder = 30;
+    this.highlightLayer.add(sprite);
+    this.measureLabel = { sprite, width, height };
+  }
+
+  /** Keep the label the same size on screen, in either projection. */
+  private scaleMeasureLabel(viewHeight: number) {
+    if (!this.measureLabel) return;
+    const { sprite, width, height } = this.measureLabel;
+    let mmHigh: number; // how much of the world the view shows, top to bottom, at the label
+    if (this.camera === this.persp) {
+      const ahead = this.camera.getWorldDirection(new THREE.Vector3());
+      mmHigh = 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * Math.max(0.1, sprite.position.clone().sub(this.camera.position).dot(ahead));
+    } else mmHigh = (2 * this.orthoHalfHeight) / this.ortho.zoom;
+    const px = mmHigh / viewHeight;
+    sprite.scale.set(width * px, height * px, 1);
   }
 
   private refreshHighlights() {
+    this.measureLabel = null;
     for (const c of [...this.highlightLayer.children]) {
       this.highlightLayer.remove(c);
       const o = c as THREE.Mesh;
       o.geometry?.dispose();
+      if (c instanceof THREE.Sprite) c.material.map?.dispose();
       (o.material as THREE.Material | undefined)?.dispose();
     }
     const accent = new THREE.Color(this.theme.accent || "#7dd3c0");
@@ -459,6 +532,7 @@ export class Viewer {
     };
     for (const p of this.picks) add(p, true);
     if (this.hover && !this.picks.some((p) => samePick(p, this.hover!))) add(this.hover, false);
+    if (this.measurement) this.drawMeasurement(this.measurement, w, h);
     this.invalidate();
   }
 
@@ -771,6 +845,7 @@ export class Viewer {
     this.headlight.target.position.copy(this.target);
     // setViewport/setScissor take CSS pixels; three applies the device pixel ratio itself.
     const { x: w, y: h } = this.renderer.getSize(new THREE.Vector2());
+    this.scaleMeasureLabel(h);
     this.renderer.setViewport(0, 0, w, h);
     this.renderer.setScissorTest(false);
     this.renderer.clear();
@@ -811,7 +886,7 @@ function buildEdges(topo: Topo, material: THREE.LineBasicMaterial) {
 }
 
 /** The triangles of one B-rep face (by cadkit's _FACE_ID vertex attribute), in world mm. */
-function faceGeometry(mesh: THREE.Mesh, faceId: number): THREE.BufferGeometry | null {
+function faceTriangles(mesh: THREE.Mesh, faceId: number): number[] | null {
   const g = mesh.geometry;
   const ids = g.getAttribute("_face_id");
   const posAttr = g.getAttribute("position");
@@ -827,10 +902,44 @@ function faceGeometry(mesh: THREE.Mesh, faceId: number): THREE.BufferGeometry | 
       out.push(v.x, v.y, v.z);
     }
   }
-  if (!out.length) return null;
+  return out.length ? out : null;
+}
+
+function faceGeometry(mesh: THREE.Mesh, faceId: number): THREE.BufferGeometry | null {
+  const out = faceTriangles(mesh, faceId);
+  if (!out) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));
   return geo;
+}
+
+/** The measurement label: text on a rounded panel in the theme's colours. Sizes are CSS px. */
+function measureTexture(text: string, theme: ViewerTheme) {
+  const c = document.createElement("canvas");
+  const g = c.getContext("2d")!;
+  const font = "600 13px Inter, system-ui, sans-serif";
+  g.font = font;
+  const width = Math.ceil(g.measureText(text).width) + 18;
+  const height = 26;
+  const sharp = 2 * Math.min(window.devicePixelRatio || 1, 2);
+  c.width = width * sharp;
+  c.height = height * sharp;
+  g.scale(sharp, sharp);
+  g.beginPath();
+  g.roundRect(1, 1, width - 2, height - 2, 6);
+  g.fillStyle = theme.panel;
+  g.fill();
+  g.lineWidth = 1.5;
+  g.strokeStyle = theme.accent;
+  g.stroke();
+  g.font = font;
+  g.fillStyle = theme.text;
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  g.fillText(text, width / 2, height / 2 + 1);
+  const texture = new THREE.CanvasTexture(c);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return { texture, width, height };
 }
 
 /** Small XYZ axis indicator in the bottom-right corner that turns with the view. */

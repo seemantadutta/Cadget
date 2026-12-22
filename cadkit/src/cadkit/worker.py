@@ -194,7 +194,8 @@ def write_viewer_files_cached(name: str, body: Body, out: Path, linear: float, a
     from .topology import write_viewer_files
 
     glb, topo, key_file = out / f"{name}.glb", out / f"{name}.topo.json", out / f"{name}.key"
-    key = make_key("viewer", fingerprint(body), body.color, linear, angular)
+    # "viewer2": bump the number when topology.py changes what it writes, so old files are replaced.
+    key = make_key("viewer2", fingerprint(body), body.color, linear, angular)
     try:
         if key_file.read_text(encoding="utf-8") == key and glb.is_file() and topo.is_file():
             return glb, topo

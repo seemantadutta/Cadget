@@ -221,9 +221,21 @@ def _describe_edge(eid: int, edge, faces: list[int]) -> dict[str, Any]:
     return d
 
 
-def _holes(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _axial_extent(face) -> tuple[float, float]:
+    """Where a cylindrical face starts and ends along its axis, in mm from the axis point.
+
+    From the surface's own V range, which is that distance. A bounding box only gives it for
+    holes along X, Y or Z."""
+    from OCP.BRepTools import BRepTools
+
+    _, _, v0, v1 = BRepTools.UVBounds_s(face.wrapped)
+    return v0, v1
+
+
+def _holes(faces: list[dict[str, Any]], extents: dict[int, tuple[float, float]]) -> list[dict[str, Any]]:
     """Concave cylinders, merged when they share an axis and radius (OCCT often splits a hole
-    wall into two half-cylinders), then grouped into sets of identical holes."""
+    wall into two half-cylinders), then grouped into sets of identical holes. `extents` has each
+    wall's _axial_extent."""
     walls = [f for f in faces if f["type"] == "cylinder" and f.get("concave")]
     holes: list[dict[str, Any]] = []
 
@@ -241,17 +253,20 @@ def _holes(faces: list[dict[str, Any]]) -> list[dict[str, Any]]:
         for h in holes:
             if abs(h["radius"] - w["radius"]) < 1e-3 and same_axis(h["_wall"], w):
                 h["faces"].append(w["id"])
-                h["_extent"] += [w["bbox"][0], w["bbox"][1]]
+                h["_walls"].append(w)
                 break
         else:
-            holes.append({"faces": [w["id"]], "radius": w["radius"], "_wall": w, "_extent": [w["bbox"][0], w["bbox"][1]]})
+            holes.append({"faces": [w["id"]], "radius": w["radius"], "_wall": w, "_walls": [w]})
 
     out = []
     for i, h in enumerate(holes):
         u = h["_wall"]["axis"]["dir"]
         a = h["_wall"]["axis"]["point"]
-        # Project the walls' bounding-box corners on the axis to get its depth and middle.
-        ts = [sum((p[k] - a[k]) * u[k] for k in range(3)) for p in h["_extent"]]
+        # Each wall measures from its own axis point, maybe in the opposite direction.
+        ts = []
+        for w in h["_walls"]:
+            wa, wu = w["axis"]["point"], w["axis"]["dir"]
+            ts += [sum((wa[k] + wu[k] * v - a[k]) * u[k] for k in range(3)) for v in extents[w["id"]]]
         t0, t1 = min(ts), max(ts)
         mid = [_r(a[k] + u[k] * (t0 + t1) / 2) for k in range(3)]
         out.append({"kind": "hole", "id": i, "faces": h["faces"], "diameter": _r(2 * h["radius"]),
@@ -287,12 +302,13 @@ def describe(name: str, shape, centroids: list[list[float] | None]) -> dict[str,
             if i is not None and fid not in adjacent[i]:
                 adjacent[i].append(fid)
     face_d = [_describe_face(i, f, centroids[i] if i < len(centroids) else None) for i, f in enumerate(faces)]
+    extents = {d["id"]: _axial_extent(faces[d["id"]]) for d in face_d if d["type"] == "cylinder"}
     edge_d = []
     for i, e in enumerate(edges):
         if len(adjacent[i]) < 2:
             continue  # a seam (a cylinder meeting itself): not a real edge, never drawn or picked
         edge_d.append(_describe_edge(i, e, adjacent[i]))
-    return {"body": name, "units": "mm", "faces": face_d, "edges": edge_d, "features": _holes(face_d)}
+    return {"body": name, "units": "mm", "faces": face_d, "edges": edge_d, "features": _holes(face_d, extents)}
 
 
 def write_viewer_files(name: str, body: Body, glb_path: Path, linear: float, angular: float) -> Path:

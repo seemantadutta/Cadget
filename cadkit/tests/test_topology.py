@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import struct
 
+import pytest
+
 PLATE = """
 from build123d import *
 from cadkit import Body
@@ -65,6 +67,33 @@ def test_holes_are_recognised_and_grouped(make_project, cli):
     assert sorted(tuple(h["center"][:2]) for h in holes) == [(-25, -15), (-25, 15), (25, -15), (25, 15)]
     corner = next(f for f in topo["faces"] if f["type"] == "cylinder" and f.get("radius") == 3.0)
     assert corner["concave"] is False
+
+
+def test_tilted_holes_have_their_true_depth_and_centre():
+    from math import cos, radians, sin
+
+    from build123d import Box, Cylinder, Pos, Rot
+    from cadkit.topology import describe
+
+    for angle in (0, 15, 45, 90):
+        # A blind hole, 4.5 deep, drilled square to the top of a tilted block.
+        block = Rot(angle, 0, 0) * (Box(20, 20, 20) - Pos(3, 0, 10 - 2.25) * Cylinder(1.8, 4.5))
+        (hole,) = describe("block", block, [])["features"]
+        assert hole["depth"] == pytest.approx(4.5, abs=0.002), angle
+        assert hole["diameter"] == pytest.approx(3.6)
+        a = radians(angle)
+        assert hole["center"] == pytest.approx([3, -7.75 * sin(a), 7.75 * cos(a)], abs=0.02)
+
+
+def test_a_hole_split_into_two_walls_is_one_hole():
+    from build123d import Box, Cylinder, Pos, Rot
+    from cadkit.topology import describe
+
+    # A groove across the middle leaves two walls on one axis.
+    part = Rot(30, 0, 0) * (Box(20, 20, 20) - Cylinder(2, 20) - Cylinder(4, 4))
+    small = [h for h in describe("part", part, [])["features"] if h["diameter"] == 4]
+    assert len(small) == 1 and len(small[0]["faces"]) == 2
+    assert small[0]["depth"] == pytest.approx(20, abs=0.002)
 
 
 def test_edges_skip_seams_and_know_their_faces(make_project, cli):

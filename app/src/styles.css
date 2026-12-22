@@ -171,6 +171,12 @@ pre,
   font-weight: 600;
 }
 
+.btn.toggle[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--active);
+  color: var(--fg);
+}
+
 .topbar .btn {
   height: 34px;
   padding: 0 13px;

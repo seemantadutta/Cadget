@@ -86,6 +86,9 @@ export function App() {
   // into a terminal (it is pasted once, the next time a terminal gets focus).
   const [selection, setSelection] = useState<{ what: string; measurement: Measurement | null; pasted: boolean } | null>(null);
   const pendingPaste = useRef<string | null>(null);
+  const [measuring, setMeasuring] = useState(false);
+  const measuringRef = useRef(false); // the selection is out of sight then, so don't paste it
+  measuringRef.current = measuring;
   const pasteFns = useRef(new Map<string, (text: string) => void>());
   const [clearSelection, setClearSelection] = useState(0);
   // Problems: the one shown in the view, and the viewer's glide target.
@@ -361,7 +364,7 @@ export function App() {
     lastTerminal.current = key;
     const text = pendingPaste.current;
     const paste = pasteFns.current.get(key);
-    if (!text || !paste) return;
+    if (!text || !paste || measuringRef.current) return;
     pendingPaste.current = null;
     paste(text + " ");
     setSelection((s) => (s ? { ...s, pasted: true } : s));
@@ -525,6 +528,7 @@ export function App() {
                     controlsMode={controls}
                     units={units}
                     onSelection={onSelection}
+                    onMeasuring={setMeasuring}
                     clearSignal={clearSelection}
                     markers={markers}
                     focus={focus}
@@ -539,7 +543,7 @@ export function App() {
                       </button>
                     }
                   />
-                  {selection && (
+                  {selection && !measuring && (
                     <div className="selection-chip" role="status">
                       <div className="selection-text">
                         <span className="selection-what">{selection.what}</span>
@@ -602,7 +606,7 @@ export function App() {
                 onCloseTerminal={closeTerminal}
                 onTerminalExit={(key) => setTerminals((ts) => ts.map((t) => (t.key === key ? { ...t, exited: true } : t)))}
                 onTerminalFocus={onTerminalFocus}
-                terminalPasteWaiting={() => pendingPaste.current !== null}
+                terminalPasteWaiting={() => pendingPaste.current !== null && !measuringRef.current}
                 registerTerminalPaste={(key, paste) => {
                   if (paste) pasteFns.current.set(key, paste);
                   else pasteFns.current.delete(key);

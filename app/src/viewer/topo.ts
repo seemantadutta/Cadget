@@ -145,6 +145,10 @@ function cap(s: string) {
   return s[0].toUpperCase() + s.slice(1);
 }
 
+export function samePick(a: Pick, b: Pick) {
+  return a.body === b.body && a.kind === b.kind && a.id === b.id;
+}
+
 /** What is picked, in a few words: "2 faces on case". */
 export function pickedText(picks: Pick[], topos: Map<string, Topo>): string {
   if (!picks.length) return "";

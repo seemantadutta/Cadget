@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { closestBetween, type Prim } from "./closest";
-import { measure } from "./measure";
+import { measure, nextMeasurePicks } from "./measure";
 import { selectionFile, summarize, type Pick, type Topo, type TopoEdge, type TopoFace, type Vec3 } from "./topo";
 import { formatAngle, formatBox, formatLength, measurementText } from "./units";
 
@@ -189,6 +189,29 @@ describe("two items", () => {
 });
 
 // ---------------------------------------------------------------- closest points
+
+describe("measure mode clicks", () => {
+  /** Clicks one after the other; the picks after the last one. */
+  const clicks = (...ps: (Pick | null)[]) => ps.reduce<Pick[]>((picks, p) => nextMeasurePicks(picks, p, run(...picks)), []);
+
+  it("takes two items, then starts over", () => {
+    const [a, b, c] = [0, 1, 2].map((z) => flat([300, 0, z], [1, 0, 0], [0, 1, 0]));
+    expect(clicks(a)).toEqual([a]);
+    expect(clicks(a, a)).toEqual([a]); // a double-click is still one item
+    expect(clicks(a, b)).toEqual([a, b]);
+    expect(clicks(a, b, c)).toEqual([c]);
+    expect(clicks(a, b, b)).toEqual([b]);
+    expect(clicks(a, b, null)).toEqual([]); // empty space
+  });
+
+  it("counts the halves of a split hole as one item", () => {
+    const [a, b] = [wall([310, 0, 0], 2, 6, 0, 180), wall([310, 0, 0], 2, 6, 180, 360)];
+    const other = wall([330, 0, 0], 2, 6);
+    expect(clicks(a, b, other)).toEqual([a, b, other]);
+    expect(run(a, b, other)).toMatchObject({ kind: "axes", value_mm: 20 });
+    expect(clicks(a, b, other, a)).toEqual([a]);
+  });
+});
 
 describe("closestBetween", () => {
   it("finds crossing triangles", () => {

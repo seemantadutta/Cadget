@@ -28,10 +28,11 @@ pub struct PythonCmd {
 }
 
 impl PythonCmd {
-    /// CADORPHIN_PYTHON wins; then the repo's .venv (dev builds), the Python bundled under
+    /// CADJET_PYTHON wins; then the repo's .venv (dev builds), the Python bundled under
     /// `resources` (release builds), and finally `python` on PATH.
     pub fn discover(resources: Option<&Path>) -> Self {
-        if let Ok(p) = std::env::var("CADORPHIN_PYTHON") {
+        // The app was called Cadorphin until 1.2.0; keep a Python set up under that name working.
+        if let Ok(p) = std::env::var("CADJET_PYTHON").or_else(|_| std::env::var("CADORPHIN_PYTHON")) {
             if !p.trim().is_empty() {
                 return Self::user(PathBuf::from(p));
             }
@@ -78,13 +79,13 @@ pub struct Engine {
 fn setup_hint(python: &PythonCmd) -> String {
     if python.bundled {
         return format!(
-            "Cadorphin's built-in Python did not start; reinstalling Cadorphin should fix it. Tried: {}",
+            "Cadjet's built-in Python did not start; reinstalling Cadjet should fix it. Tried: {}",
             python.program.display()
         );
     }
     format!(
-        "Cadorphin needs Python 3.11–3.12 with cadkit installed, \
-         or set CADORPHIN_PYTHON to a Python that has it. Tried: {}",
+        "Cadjet needs Python 3.11–3.12 with cadkit installed, \
+         or set CADJET_PYTHON to a Python that has it. Tried: {}",
         python.program.display()
     )
 }

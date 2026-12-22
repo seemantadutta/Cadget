@@ -4,7 +4,7 @@
 //! changed them (the Parameters panel, an agent, an editor), and the file watcher rebuilds as for
 //! any edit. Each distinct file content is stored once, compressed, under `objects/<sha256>`;
 //! `history.json` lists the steps. It is read afresh for every operation, so nothing is cached
-//! that another Cadorphin window could change.
+//! that another Cadjet window could change.
 //!
 //! Rules that keep it safe:
 //! - Changes not yet recorded are recorded before any undo or redo, so they can be got back.
@@ -155,7 +155,7 @@ pub struct History {
 
 impl History {
     /// On opening the project: records its current files, as the first step or as changes made
-    /// while Cadorphin was closed.
+    /// while Cadjet was closed.
     pub fn begin_session(&mut self, now: u64) -> Result<(), String> {
         self.journal.sealed = true;
         self.record(Cause::Files, now)?;
@@ -579,7 +579,7 @@ fn id_of(files: &Files) -> String {
 /// Writes `<name>.tmp` next to the file, then renames it, so no reader sees half a file.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = path.with_file_name(format!(".{name}.cadorphin.tmp"));
+    let tmp = path.with_file_name(format!(".{name}.cadjet.tmp"));
     let perms = fs::metadata(path).ok().map(|m| m.permissions());
     let written = fs::write(&tmp, bytes).and_then(|_| match perms {
         Some(p) if !p.readonly() => fs::set_permissions(&tmp, p),
@@ -602,7 +602,7 @@ mod tests {
         fn new() -> Self {
             static N: AtomicU32 = AtomicU32::new(0);
             let n = N.fetch_add(1, Ordering::Relaxed);
-            let root = std::env::temp_dir().join(format!("cadorphin-history-{}-{n}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("cadjet-history-{}-{n}", std::process::id()));
             let _ = fs::remove_dir_all(&root);
             fs::create_dir_all(&root).unwrap();
             let p = Self(root);

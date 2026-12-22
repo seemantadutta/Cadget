@@ -1,14 +1,14 @@
-# Cadorphin
+# Cadjet
 
 **Design 3D-printable parts by talking to the coding agent you already use.**
 
-Cadorphin is an open-source desktop app for makers and electronics hobbyists. You describe the part to Claude Code, Codex or any other CLI agent in a terminal pane. The agent edits a parametric [build123d](https://github.com/gumyr/build123d) script. The 3D view updates live, checks catch problems before you print, and export gives you STEP, STL or multi-body 3MF for any slicer.
+Cadjet is an open-source desktop app for makers and electronics hobbyists. You describe the part to Claude Code, Codex or any other CLI agent in a terminal pane. The agent edits a parametric [build123d](https://github.com/gumyr/build123d) script. The 3D view updates live, checks catch problems before you print, and export gives you STEP, STL or multi-body 3MF for any slicer.
 
 > **Status:** early development. The CAD engine (`cadkit`), the desktop app's live 3D viewer, agent terminals and point-and-fix work today. Full checks and the export dialog are being finished. See the [roadmap](#roadmap).
 
 ## Download
 
-Get the installer for Windows (x64) or macOS (Apple Silicon) from the [latest release](https://github.com/seemantadutta/Cadorphin/releases/latest). It includes its own Python and CAD engine, so there is nothing else to install apart from your coding agent. The release notes explain the one-time security prompt, since the installers aren't code-signed yet. Cadorphin updates itself: it checks at startup, and from **Help → Check for Updates…**.
+Get the installer for Windows (x64) or macOS (Apple Silicon) from the [latest release](https://github.com/seemantadutta/Cadjet/releases/latest). It includes its own Python and CAD engine, so there is nothing else to install apart from your coding agent. The release notes explain the one-time security prompt, since the installers aren't code-signed yet. Cadjet updates itself: it checks at startup, and from **Help → Check for Updates…**.
 
 ## Principles
 
@@ -46,16 +46,16 @@ npm install
 npm run tauri dev        # then "Open folder…" on the welcome screen
 ```
 
-To open a project straight away, set `CADORPHIN_PROJECT` to its folder. The repo includes a small demo, an open box with rounded corners:
+To open a project straight away, set `CADJET_PROJECT` to its folder. The repo includes a small demo, an open box with rounded corners:
 
 ```sh
-CADORPHIN_PROJECT="$PWD/../examples/demo" npm run tauri dev               # macOS / Linux
-$env:CADORPHIN_PROJECT = "$PWD\..\examples\demo"; npm run tauri dev       # Windows PowerShell
+CADJET_PROJECT="$PWD/../examples/demo" npm run tauri dev               # macOS / Linux
+$env:CADJET_PROJECT = "$PWD\..\examples\demo"; npm run tauri dev       # Windows PowerShell
 ```
 
-The app also reopens the last project you used. To start on the start screen instead, set `CADORPHIN_NO_PROJECT=1` (or pass `--no-project`). Keep your own projects outside this repository; **File → New Project…** remembers the folder you create them in.
+The app also reopens the last project you used. To start on the start screen instead, set `CADJET_NO_PROJECT=1` (or pass `--no-project`). Keep your own projects outside this repository; **File → New Project…** remembers the folder you create them in.
 
-The app watches the project folder and rebuilds whenever a file is saved, whether by you, your editor or your agent. Development builds use the repo's `.venv`. To use another Python, set `CADORPHIN_PYTHON`. `npm run dev` alone shows the UI in a browser with fixture data.
+The app watches the project folder and rebuilds whenever a file is saved, whether by you, your editor or your agent. Development builds use the repo's `.venv`. To use another Python, set `CADJET_PYTHON`. `npm run dev` alone shows the UI in a browser with fixture data.
 
 ## Repository layout
 
@@ -84,7 +84,7 @@ docs/        architecture, CLI reference, profiles, UI mockups
 
 ## Security
 
-Cadorphin runs Python code from your project folder (`model.py`), written by you or by an agent. Only open projects you trust. Nothing outside the project folder is run automatically.
+Cadjet runs Python code from your project folder (`model.py`), written by you or by an agent. Only open projects you trust. Nothing outside the project folder is run automatically.
 
 ## License
 

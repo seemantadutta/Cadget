@@ -21,11 +21,11 @@ Tauri v2 desktop shell (Rust)                         app/src-tauri   [M2, done]
 
 ## Terminals (M3)
 
-The bottom panel's terminal tabs run **the user's own shell** in a PTY (`portable-pty`), started in the project folder. On Windows that's PowerShell 7 if installed, else Windows PowerShell, else `cmd`; elsewhere it's `$SHELL` as a login shell. Cadorphin doesn't assume any particular agent. The "+" menu has shortcuts for well-known agent CLIs (Claude Code, Codex, Gemini CLI, Aider) and a custom command box. A shortcut only opens a normal terminal and types the command; add entries in `app/src/terminal/agents.ts`.
+The bottom panel's terminal tabs run **the user's own shell** in a PTY (`portable-pty`), started in the project folder. On Windows that's PowerShell 7 if installed, else Windows PowerShell, else `cmd`; elsewhere it's `$SHELL` as a login shell. Cadjet doesn't assume any particular agent. The "+" menu has shortcuts for well-known agent CLIs (Claude Code, Codex, Gemini CLI, Aider) and a custom command box. A shortcut only opens a normal terminal and types the command; add entries in `app/src/terminal/agents.ts`.
 
 - The engine's Python scripts folder is put first on the terminal's `PATH`, so `cadkit` in the terminal is the same one the app uses.
 - Terminals stay alive while their tab is hidden or the panel is collapsed. Closing a tab, or quitting the app, kills its shell.
-- Nothing outlives the app, even when it crashes or is killed. On Windows the app joins a job object at startup that kills every process in it when the app's process ends (`reaper.rs`). Shells, the agents in them and the CAD engine all inherit it. A program started from a Cadorphin terminal therefore closes with the app, as with any terminal window. On macOS and Linux, only a clean quit closes the terminals for now.
+- Nothing outlives the app, even when it crashes or is killed. On Windows the app joins a job object at startup that kills every process in it when the app's process ends (`reaper.rs`). Shells, the agents in them and the CAD engine all inherit it. A program started from a Cadjet terminal therefore closes with the app, as with any terminal window. On macOS and Linux, only a clean quit closes the terminals for now.
 - Output that arrives before the UI subscribes to it is buffered and replayed. Multi-byte UTF-8 split across reads is reassembled.
 - Windows ConPTY asks the terminal for the cursor position at startup and waits for the answer. xterm.js answers automatically; the PTY test in `terminal.rs` does the same.
 
@@ -75,7 +75,7 @@ Undo restores the project's source files, whoever changed them: the Parameters p
 - **New Project** asks for a name, a parent folder, a template and a printer, then runs `cadkit new` in the engine and opens the result. The folder name is checked in the UI and again in Rust, which refuses separators and other characters that aren't allowed in folder names on Windows.
 - **Open Project** accepts any folder with a `model.py`. Anything else is refused with cadkit's message, and the current project stays open.
 - **Close Project** stops the file watcher and returns to the start screen, which lists recent projects (most recent first, up to 8, kept in local storage). The app reopens the last project at launch, unless it was closed.
-- Terminals belong to a project: leaving it (open, new or close) closes them, because an agent left running in the old folder would keep editing a project that is no longer on screen. If you have typed in a terminal, or started it from an agent shortcut, Cadorphin asks first. A build still running for the old project is discarded when it finishes.
+- Terminals belong to a project: leaving it (open, new or close) closes them, because an agent left running in the old folder would keep editing a project that is no longer on screen. If you have typed in a terminal, or started it from an agent shortcut, Cadjet asks first. A build still running for the old project is discarded when it finishes.
 
 ## Checks and export (M4)
 
@@ -130,7 +130,7 @@ On the enclosure template, a rebuild takes about 0.8 s, about 1.1 s from saving 
 
 **The desktop app keeps one worker alive (decided in M2).** Importing build123d takes about 3 s, longer than the 2 s rebuild target on its own. So the app starts one `python -m cadkit serve` process, which imports build123d once and then answers JSON-lines requests. Each request runs the same `execute()` code as the CLI worker, with the project's modules reloaded, so the results are identical. Rust enforces the timeout (30 s for builds, 120 s for exports) by killing the worker. The next request starts a fresh one. Stray C-level output is sent to stderr, so stdout carries only protocol lines.
 
-**Finding Python.** Release builds ship their own (see [releasing.md](releasing.md)). In order: `CADORPHIN_PYTHON`, then the repo's `.venv` (debug builds only), then the bundled Python in the app's resources, then `python` (Windows) or `python3` on `PATH`. The bundled one runs with `-E -s`, and its `shims/` folder (a relocatable `cadkit`) goes first on the terminals' `PATH`. If the engine can't start, the welcome screen shows what was tried and how to fix it.
+**Finding Python.** Release builds ship their own (see [releasing.md](releasing.md)). In order: `CADJET_PYTHON`, then the repo's `.venv` (debug builds only), then the bundled Python in the app's resources, then `python` (Windows) or `python3` on `PATH`. The bundled one runs with `-E -s`, and its `shims/` folder (a relocatable `cadkit`) goes first on the terminals' `PATH`. If the engine can't start, the welcome screen shows what was tried and how to fix it.
 
 **Coordinates.** cadkit's GLBs are in metres with a Y-up root rotation, as glTF requires. The viewer undoes both, so the whole scene is Z-up millimetres, matching the model, the manifest and the problem locations.
 
@@ -151,4 +151,4 @@ On the enclosure template, a rebuild takes about 0.8 s, about 1.1 s from saving 
 
 ## Security
 
-Cadorphin runs Python code from the project folder (`model.py`), written by you or by an agent. That is the point of the tool, but it means you should only open projects you trust. cadkit runs nothing outside the project folder on its own.
+Cadjet runs Python code from the project folder (`model.py`), written by you or by an agent. That is the point of the tool, but it means you should only open projects you trust. cadkit runs nothing outside the project folder on its own.

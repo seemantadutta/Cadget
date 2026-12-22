@@ -1,4 +1,4 @@
-# Releasing Cadorphin
+# Releasing Cadjet
 
 Releases are built by `.github/workflows/release.yml` on Windows x64 and macOS (Apple Silicon).
 
@@ -11,13 +11,13 @@ Releases are built by `.github/workflows/release.yml` on Windows x64 and macOS (
   build123d into it, trims Tk, tests and headers, precompiles it and smoke-tests `cadkit new/check/export`.
   The result, `app/src-tauri/python/`, is git-ignored. `app/src-tauri/tauri.release.conf.json` adds it to
   the bundle as a resource; dev builds don't use that file, so they don't need it.
-  - At startup the app picks Python in this order: `CADORPHIN_PYTHON`, the repo's `.venv` (dev builds only),
+  - At startup the app picks Python in this order: `CADJET_PYTHON`, the repo's `.venv` (dev builds only),
     the bundled one, then `python` on PATH (`engine.rs`). The bundled one runs with `-E -s`, so the user's
     `PYTHONPATH` and site-packages can't leak in.
   - pip's `cadkit` launchers hard-code the build machine's path, so the script replaces them with shims in
     `python/shims/`, which the app puts first on its terminals' PATH.
 - **Updater artifacts**: signed update bundles and `latest.json`, which the app reads from
-  `https://github.com/seemantadutta/Cadorphin/releases/latest/download/latest.json`.
+  `https://github.com/seemantadutta/Cadjet/releases/latest/download/latest.json`.
 
 ## Steps
 

@@ -10,7 +10,7 @@ profile = "generic-256"
 |---|---|---|
 | `id` | yes | Lowercase, digits and `-`. Must match the file name. |
 | `name` | yes | Display name. |
-| `vendor` | no | Groups the printer list in Cadorphin's Preferences, e.g. `Bambu Lab` or `Generic`. |
+| `vendor` | no | Groups the printer list in Cadjet's Preferences, e.g. `Bambu Lab` or `Generic`. |
 | `build_volume_mm` | yes | Printable `[x, y, z]`. |
 | `plate_mm` | yes | Physical plate `[x, y]`. |
 | `nozzle_diameters_mm` | yes | Supported nozzles, e.g. `[0.4]`. |
@@ -37,7 +37,7 @@ Bundled profiles:
 
 ## Choosing a project's printer
 
-In Cadorphin: **Edit → Preferences → Printer**, or click the printer in the status bar. From a terminal: `cadkit set-profile bambu-p1s`. Both rewrite only the `profile` line of `project.toml`.
+In Cadjet: **Edit → Preferences → Printer**, or click the printer in the status bar. From a terminal: `cadkit set-profile bambu-p1s`. Both rewrite only the `profile` line of `project.toml`.
 
 ## Adding your printer
 

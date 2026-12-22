@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cadkit"
-version = "1.1.0"
-description = "Build, check and export parametric build123d models. The CAD engine behind Cadorphin."
+version = "1.2.0"
+description = "Build, check and export parametric build123d models. The CAD engine behind Cadjet."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11,<3.13"

@@ -161,7 +161,7 @@ export function App() {
 
   const openFolder = useCallback(
     async (path?: string) => {
-      const target = path ?? (await backend.pickFolder("Open a Cadorphin project folder", state.project?.root));
+      const target = path ?? (await backend.pickFolder("Open a Cadjet project folder", state.project?.root));
       if (!target) return;
       const go = async () => {
         setDialog(null);
@@ -303,7 +303,7 @@ export function App() {
     const rec = settings.get("projectAgents")[key];
     const agent = rec && agentFor(rec.agent);
     if (agent && agent.id !== "claude") return newTerminal(agent.resume(), agent.label);
-    // Claude Code, or no agent recorded (e.g. a project made before Cadorphin remembered agents):
+    // Claude Code, or no agent recorded (e.g. a project made before Cadjet remembered agents):
     // continue the newest conversation Claude has saved for this folder, whoever started it.
     const claude = findAgent("claude")!;
     void backend
@@ -453,7 +453,7 @@ export function App() {
       return;
     }
     const where = p.location && !/\((-?\d|\s)/.test(p.message) ? ` near (${p.location.map((v) => v.toFixed(1)).join(", ")})` : "";
-    paste(`[Cadorphin check, ${p.severity}] ${p.message}${where} `);
+    paste(`[Cadjet check, ${p.severity}] ${p.message}${where} `);
     setTab(`term:${key}`);
     setPanelOpen(true);
   };

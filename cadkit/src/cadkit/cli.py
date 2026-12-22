@@ -174,7 +174,7 @@ def via_app(req: dict[str, Any], timeout: float) -> dict[str, Any] | None:
     res = answer.get("result") if isinstance(answer, dict) else None
     if not isinstance(res, dict) or "fallback" in res or "exit_code" not in res:
         return None
-    res.setdefault("notes", []).insert(0, "Ran in the Cadorphin app's engine")
+    res.setdefault("notes", []).insert(0, "Ran in the Cadjet app's engine")
     return res
 
 

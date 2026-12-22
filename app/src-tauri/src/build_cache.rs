@@ -217,7 +217,7 @@ mod tests {
     impl Project {
         fn new() -> Self {
             static N: AtomicU32 = AtomicU32::new(0);
-            let root = std::env::temp_dir().join(format!("cadorphin-builds-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+            let root = std::env::temp_dir().join(format!("cadjet-builds-{}-{}", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
             let _ = fs::remove_dir_all(&root);
             fs::create_dir_all(root.join(".cad/out")).unwrap();
             Self(root)
@@ -340,11 +340,11 @@ mod tests {
         }
     }
 
-    /// Times a real project's build: CADORPHIN_BENCH=<project that has been built> cargo test --release bench -- --ignored --nocapture
+    /// Times a real project's build: CADJET_BENCH=<project that has been built> cargo test --release bench -- --ignored --nocapture
     #[test]
     #[ignore]
     fn bench() {
-        let root = PathBuf::from(std::env::var("CADORPHIN_BENCH").unwrap());
+        let root = PathBuf::from(std::env::var("CADJET_BENCH").unwrap());
         let mut r: Value = serde_json::from_slice(&fs::read(root.join(".cad/manifest.json")).unwrap()).unwrap();
         r["exit_code"] = json!(0);
         let ms = |t: std::time::Instant| t.elapsed().as_secs_f64() * 1000.0;

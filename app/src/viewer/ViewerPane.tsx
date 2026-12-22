@@ -22,6 +22,10 @@ interface Props {
   clearSignal?: number;
   /** Problem markers. */
   markers?: { location: [number, number, number]; severity: "error" | "warning"; active: boolean }[];
+  /** How many there are, including hidden ones. */
+  markerCount?: number;
+  /** Hide the markers, or show them all again if none are showing. */
+  onToggleMarkers?: () => void;
   /** Glide to this location whenever `n` changes (clicking a problem). */
   focus?: { location: [number, number, number]; n: number } | null;
 }
@@ -47,7 +51,7 @@ const VIEWS: [ViewName, string, string][] = [
   ["right", "Right", "3"],
 ];
 
-export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, units, overlay, onSelection, onMeasuring, clearSignal, markers, focus }: Props) {
+export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, units, overlay, onSelection, onMeasuring, clearSignal, markers, markerCount = 0, onToggleMarkers, focus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [projection, setProjection] = useState<Projection>(settings.get("projection"));
@@ -169,6 +173,15 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
         >
           Measure
         </button>
+        {markerCount > 0 && (
+          <button
+            className="btn"
+            onClick={onToggleMarkers}
+            title={markers?.length ? "Hide the problem markers until the next rebuild or check. The Problems list keeps them." : "Show the problem markers again"}
+          >
+            {markers?.length ? "Hide" : "Show"} problem markers ({markers?.length || markerCount})
+          </button>
+        )}
         <div className="grow" />
         {bboxText && (
           <span className="mono muted" title="Bounding box of the visible bodies">

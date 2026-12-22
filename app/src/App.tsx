@@ -93,6 +93,7 @@ export function App() {
   const [clearSelection, setClearSelection] = useState(0);
   // Problems: the one shown in the view, and the viewer's glide target.
   const [activeProblem, setActiveProblem] = useState<number | null>(null);
+  const [markersHidden, setMarkersHidden] = useState(false);
   const [focus, setFocus] = useState<{ location: [number, number, number]; n: number } | null>(null);
   const lastTerminal = useRef<string | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "warn"; title: string; files: string[]; folder: string; warnings: number } | null>(
@@ -413,14 +414,23 @@ export function App() {
   };
 
   // ---- problems: markers in the view, show one, send one to the agent
-  useEffect(() => setActiveProblem(null), [state.problems]);
-  const markers = useMemo(
+  useEffect(() => {
+    setActiveProblem(null);
+    setMarkersHidden(false); // new results are always shown
+  }, [state.problems]);
+  const allMarkers = useMemo(
     () =>
       state.problems.flatMap((p, i) =>
         p.location && !hidden.has(p.body ?? "") ? [{ location: p.location, severity: p.severity, active: i === activeProblem }] : [],
       ),
     [state.problems, activeProblem, hidden],
   );
+  // Hidden markers leave the one the user asked to see from the Problems list.
+  const markers = useMemo(() => (markersHidden ? allMarkers.filter((m) => m.active) : allMarkers), [allMarkers, markersHidden]);
+  const toggleMarkers = () => {
+    setMarkersHidden(markers.length > 0);
+    setActiveProblem(null);
+  };
 
   const showProblem = (i: number) => {
     const p = state.problems[i];
@@ -531,6 +541,8 @@ export function App() {
                     onMeasuring={setMeasuring}
                     clearSignal={clearSelection}
                     markers={markers}
+                    markerCount={allMarkers.length}
+                    onToggleMarkers={toggleMarkers}
                     focus={focus}
                     overlay={
                       <button

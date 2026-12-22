@@ -26,7 +26,7 @@ export function AboutDialog({ engine, onClose }: Props) {
         </div>
         <h3>{APP_NAME}</h3>
         <p className="muted">{version ? `Version ${version}` : " "}</p>
-        <p>CAD for coding agents: describe a part, watch it build, print it.</p>
+        <p>Describe. Design. Print.</p>
         <table className="about-versions mono small">
           <tbody>
             <tr>

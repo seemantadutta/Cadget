@@ -122,6 +122,7 @@ def write_shims() -> None:
 def smoke_test() -> None:
     env = {k: v for k, v in os.environ.items() if not k.startswith("PYTHON")}
     shim = OUT / "shims" / ("cadkit.cmd" if WINDOWS else "cadkit")
+    run(python_exe(), "-E", "-s", "-c", "import bd_warehouse.thread, bd_warehouse.fastener", env=env)
     with tempfile.TemporaryDirectory() as tmp:
         run(shim, "--version", env=env, shell=False)
         run(shim, "new", "demo", "--template", "enclosure", cwd=tmp, env=env)

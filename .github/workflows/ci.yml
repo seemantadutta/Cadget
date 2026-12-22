@@ -12,6 +12,8 @@ jobs:
   cadkit:
     name: cadkit (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
+    env:
+      CADKIT_TIMEOUT: "180" # the first import of the CAD library on a fresh runner can take over 30 s
     strategy:
       fail-fast: false
       matrix:

@@ -6,8 +6,9 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
-import { measure, type Measurement } from "./measure";
+import { measure, nextMeasurePicks, type Measurement } from "./measure";
 import type { Pick, Topo } from "./topo";
+import { samePick } from "./topo";
 import { measurementValue, type DisplayUnits } from "./units";
 
 export type ViewName = "iso" | "top" | "front" | "right";
@@ -92,7 +93,9 @@ export class Viewer {
   private readonly highlightLayer = new THREE.Group();
   private readonly markerLayer = new THREE.Group(); // problem markers, world space
   private picks: Pick[] = [];
-  private measurement: Measurement | null = null; // of the picks, in mm
+  /** Measure mode: its own picks, so measuring leaves the selection (and what the agent is told) alone. Null when off. */
+  private measurePicks: Pick[] | null = null;
+  private measurement: Measurement | null = null; // of the picks shown, in mm
   private measureLabel: { sprite: THREE.Sprite; width: number; height: number } | null = null; // size in CSS px
   private units: DisplayUnits = "mm";
   private hover: Pick | null = null;
@@ -101,6 +104,8 @@ export class Viewer {
   private hoverFrame = 0;
   /** Called whenever the selection changes (by the user, or cleared because the model rebuilt). */
   onSelectionChange: ((picks: Pick[], measurement: Measurement | null) => void) | null = null;
+  /** Called whenever measure mode goes on or off (null) or measures something else. */
+  onMeasureChange: ((picks: Pick[] | null, measurement: Measurement | null) => void) | null = null;
 
   constructor(private readonly container: HTMLElement, theme: ViewerTheme) {
     this.theme = theme;
@@ -204,9 +209,7 @@ export class Viewer {
     }
     // Face and edge ids belong to one build of a body: keep picks only on bodies that didn't change.
     this.hover = null;
-    const picks = this.picks.filter((p) => keep.has(p.body));
-    if (picks.length !== this.picks.length) this.setPicks(picks);
-    else this.refreshHighlights();
+    this.keepPicks((p) => keep.has(p.body));
     this.updateGrid();
     if (!this.hasFitted && bodies.length) {
       this.setView("iso");
@@ -247,8 +250,7 @@ export class Viewer {
       b.root.visible = visible;
       if (b.edges) b.edges.lines.visible = visible;
     }
-    if (!visible && this.picks.some((p) => p.body === name)) this.setPicks(this.picks.filter((p) => p.body !== name));
-    else this.refreshHighlights();
+    this.keepPicks((p) => visible || p.body !== name);
     this.invalidate();
   }
 
@@ -299,14 +301,26 @@ export class Viewer {
     if (this.picks.length) this.setPicks([]);
   }
 
+  get measuring(): boolean {
+    return this.measurePicks !== null;
+  }
+
+  /** Measure mode: clicks measure instead of selecting. Turning it off shows the selection again. */
+  setMeasuring(on: boolean) {
+    if (on !== this.measuring) this.setMeasurePicks(on ? [] : null);
+  }
+
   /** The current view as a PNG data URL, highlights included (for .cad/selection.png). Its label is in mm, like everything the agent gets. */
   capture(): string {
     const shown = this.units;
+    const measuring = this.measurePicks;
+    if (measuring) this.showPicks(null); // the picture is of the selection
     this.setUnits("mm");
     this.needsRender = true;
     this.renderFrame();
     const png = this.renderer.domElement.toDataURL("image/png");
     this.setUnits(shown);
+    if (measuring) this.showPicks(measuring);
     return png;
   }
 
@@ -420,15 +434,38 @@ export class Viewer {
 
   private setPicks(next: Pick[]) {
     this.picks = next;
-    this.measurement = this.measurePicks();
-    this.refreshHighlights();
-    this.onSelectionChange?.(next, this.measurement);
+    this.showPicks(this.measurePicks);
+    this.onSelectionChange?.(next, this.measuring ? this.measureOf(next) : this.measurement);
   }
 
-  private measurePicks(): Measurement | null {
+  private setMeasurePicks(next: Pick[] | null) {
+    this.showPicks(next);
+    this.updateCursor();
+    this.onMeasureChange?.(next, next && this.measurement);
+  }
+
+  /** Highlight and measure these measure-mode picks, or the selection if null. */
+  private showPicks(measuring: Pick[] | null) {
+    this.measurePicks = measuring;
+    this.measurement = this.measureOf(measuring ?? this.picks);
+    this.refreshHighlights();
+  }
+
+  /** Drop the picks that no longer apply, from the selection and from measure mode. */
+  private keepPicks(keep: (p: Pick) => boolean) {
+    if (this.measurePicks?.some((p) => !keep(p))) this.setMeasurePicks(this.measurePicks.filter(keep));
+    if (this.picks.some((p) => !keep(p))) this.setPicks(this.picks.filter(keep));
+    else this.refreshHighlights();
+  }
+
+  private updateCursor() {
+    this.renderer.domElement.style.cursor = this.measuring ? "crosshair" : this.hover ? "pointer" : "";
+  }
+
+  private measureOf(picks: Pick[]): Measurement | null {
     const topos = new Map<string, Topo>();
     for (const [name, b] of this.bodies) if (b.topo) topos.set(name, b.topo);
-    return measure(this.picks, topos, (body, id) => {
+    return measure(picks, topos, (body, id) => {
       for (const mesh of this.bodies.get(body)?.meshes ?? []) {
         const tris = faceTriangles(mesh, id);
         if (tris) return tris;
@@ -530,15 +567,16 @@ export class Viewer {
         this.highlightLayer.add(overlay);
       }
     };
-    for (const p of this.picks) add(p, true);
-    if (this.hover && !this.picks.some((p) => samePick(p, this.hover!))) add(this.hover, false);
+    const picks = this.measurePicks ?? this.picks;
+    for (const p of picks) add(p, true);
+    if (this.hover && !picks.some((p) => samePick(p, this.hover!))) add(this.hover, false);
     if (this.measurement) this.drawMeasurement(this.measurement, w, h);
     this.invalidate();
   }
 
   private onPointerDown = (ev: PointerEvent) => {
     if (ev.button !== 0) return;
-    const box = ev.ctrlKey || ev.metaKey;
+    const box = (ev.ctrlKey || ev.metaKey) && !this.measuring;
     this.press = { x: ev.clientX, y: ev.clientY, box, moved: false };
     if (box) {
       this.controls.enabled = false; // the drag draws a box instead of panning
@@ -562,7 +600,7 @@ export class Viewer {
       const pick = this.pickAt(clientX, clientY);
       if (pick === this.hover || (pick && this.hover && samePick(pick, this.hover))) return;
       this.hover = pick;
-      this.renderer.domElement.style.cursor = pick ? "pointer" : "";
+      this.updateCursor();
       this.refreshHighlights();
     });
   };
@@ -571,7 +609,7 @@ export class Viewer {
     cancelAnimationFrame(this.hoverFrame);
     if (this.hover) {
       this.hover = null;
-      this.renderer.domElement.style.cursor = "";
+      this.updateCursor();
       this.refreshHighlights();
     }
   };
@@ -591,7 +629,9 @@ export class Viewer {
     }
     if (press.moved) return; // that was a rotate
     const pick = this.pickAt(ev.clientX, ev.clientY);
-    if (ev.shiftKey) {
+    if (this.measurePicks) {
+      this.setMeasurePicks(nextMeasurePicks(this.measurePicks, pick, this.measurement));
+    } else if (ev.shiftKey) {
       if (!pick) return;
       const has = this.picks.some((p) => samePick(p, pick));
       this.setPicks(has ? this.picks.filter((p) => !samePick(p, pick)) : [...this.picks, pick]);
@@ -852,10 +892,6 @@ export class Viewer {
     this.renderer.render(this.scene, this.camera);
     this.gizmo.render(this.renderer, this.camera, this.target, w);
   }
-}
-
-function samePick(a: Pick, b: Pick) {
-  return a.body === b.body && a.kind === b.kind && a.id === b.id;
 }
 
 function mergePicks(a: Pick[], b: Pick[]) {

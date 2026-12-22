@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 
 import { settings } from "../settings";
 import type { Measurement } from "./measure";
-import type { Pick } from "./topo";
-import type { DisplayUnits } from "./units";
+import { pickedText, type Pick, type Topo } from "./topo";
+import { measurementText, type DisplayUnits } from "./units";
 import { Viewer, type ControlsMode, type Projection, type ViewName, type ViewerBody, type ViewerTheme } from "./Viewer";
 
 interface Props {
@@ -16,6 +16,8 @@ interface Props {
   overlay?: React.ReactNode;
   /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. */
   onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string) => void;
+  /** Measure mode went on or off. While it is on, the selection is set aside. */
+  onMeasuring?: (on: boolean) => void;
   /** Bumped by the parent to clear the selection. */
   clearSignal?: number;
   /** Problem markers. */
@@ -45,11 +47,16 @@ const VIEWS: [ViewName, string, string][] = [
   ["right", "Right", "3"],
 ];
 
-export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, units, overlay, onSelection, clearSignal, markers, focus }: Props) {
+export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, units, overlay, onSelection, onMeasuring, clearSignal, markers, focus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [projection, setProjection] = useState<Projection>(settings.get("projection"));
   const [hint, setHint] = useState(!settings.get("hintDismissed"));
+  /** What measure mode has picked, as text. Null when it is off. */
+  const [measure, setMeasure] = useState<{ what: string; count: number; measurement: Measurement | null } | null>(null);
+  const measuring = measure !== null;
+  const bodiesRef = useRef(bodies);
+  bodiesRef.current = bodies;
   const selectionCb = useRef(onSelection);
   selectionCb.current = onSelection;
 
@@ -67,6 +74,11 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
     const v = new Viewer(host.current!, readTheme());
     viewer.current = v;
     v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture());
+    v.onMeasureChange = (picks, measurement) => {
+      const topos = new Map<string, Topo>();
+      for (const b of bodiesRef.current) if (b.topo) topos.set(b.name, b.topo);
+      setMeasure(picks && { what: pickedText(picks, topos), count: picks.length, measurement });
+    };
     v.setProjection(settings.get("projection"));
     return () => {
       v.dispose();
@@ -93,25 +105,35 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
 
   useEffect(() => viewer.current?.setUnits(units), [units]);
 
+  useEffect(() => {
+    onMeasuring?.(measuring);
+    return () => onMeasuring?.(false);
+  }, [measuring, onMeasuring]);
+
   const chooseProjection = (p: Projection) => {
     viewer.current?.setProjection(p);
     setProjection(p);
     settings.set("projection", p);
   };
 
-  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection.
+  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection, M toggles measuring.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, [contenteditable]")) return;
       const view = VIEWS.find(([, , key]) => key === e.key);
       if (e.key === "Escape") {
-        if (!viewer.current?.selection.length) return;
-        viewer.current.clearSelection();
+        if (viewer.current?.measuring) viewer.current.setMeasuring(false);
+        else if (viewer.current?.selection.length) viewer.current.clearSelection();
+        else return;
       } else if (view) viewer.current?.setView(view[0]);
       else if (e.key === "f" || e.key === "F") viewer.current?.fit();
       else if (e.key === "p" || e.key === "P") chooseProjection(viewer.current?.projection === "perspective" ? "orthographic" : "perspective");
-      else return;
+      else if (e.key === "m" || e.key === "M") {
+        // Not while the key is held down, or where the mode would change unseen
+        if (e.repeat || document.querySelector(".backdrop") || host.current?.closest(".hidden")) return;
+        viewer.current?.setMeasuring(!viewer.current.measuring);
+      } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
@@ -139,6 +161,14 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
         <button className="btn" onClick={() => viewer.current?.fit()} title="Fit model in view (F)">
           Fit
         </button>
+        <button
+          className="btn toggle"
+          aria-pressed={measuring}
+          onClick={() => viewer.current?.setMeasuring(!measuring)}
+          title="Measure: click two faces or edges (M)"
+        >
+          Measure
+        </button>
         <div className="grow" />
         {bboxText && (
           <span className="mono muted" title="Bounding box of the visible bodies">
@@ -150,8 +180,8 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
         {hint && (
           <div className="hint">
             {controlsMode === "orbit"
-              ? "Click a face or edge to point at it (Shift adds, Ctrl+drag boxes, Esc clears) · Left-drag rotates · Right- or middle-drag pans · Scroll zooms · Double-click sets the orbit point"
-              : "Click a face or edge to point at it (Shift adds, Ctrl+drag boxes, Esc clears) · Left-drag rotates freely · Right- or middle-drag pans · Scroll zooms · Double-click sets the orbit point"}
+              ? "Click a face or edge to point at it (Shift adds, Ctrl+drag boxes, Esc clears) · M measures · Left-drag rotates · Right- or middle-drag pans · Scroll zooms · Double-click sets the orbit point"
+              : "Click a face or edge to point at it (Shift adds, Ctrl+drag boxes, Esc clears) · M measures · Left-drag rotates freely · Right- or middle-drag pans · Scroll zooms · Double-click sets the orbit point"}
             <button
               className="hint-close"
               aria-label="Dismiss hint"
@@ -160,6 +190,18 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
                 settings.set("hintDismissed", true);
               }}
             >
+              ×
+            </button>
+          </div>
+        )}
+        {measure && (
+          <div className="selection-chip" role="status">
+            <div className="selection-text">
+              <span className="selection-what">{measure.what || "Measure: click two faces or edges"}</span>
+              {measure.measurement && <span className="selection-measure">{measurementText(measure.measurement, units)}</span>}
+            </div>
+            <span className="muted small">{measure.count === 1 ? "Click a second one · Esc ends" : measure.count ? "Click to measure again · Esc ends" : "Esc ends"}</span>
+            <button className="close" aria-label="Stop measuring" onClick={() => viewer.current?.setMeasuring(false)}>
               ×
             </button>
           </div>

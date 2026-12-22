@@ -7,7 +7,7 @@
  * mesh and polylines, which cut corners on curves, so they are marked `exact: false`.
  */
 import { along, closestBetween, closestSegments, cross, dot, norm, sub, unit, type Prim } from "./closest";
-import type { Pick, Topo, TopoEdge, TopoFace, Vec3 } from "./topo";
+import { samePick, type Pick, type Topo, type TopoEdge, type TopoFace, type Vec3 } from "./topo";
 
 export type MeasureKind =
   | "length" // one edge
@@ -79,6 +79,17 @@ interface Item {
   border: string[];
   /** Its triangles or segments are its true shape: straight edges, and flat faces with only straight sides. */
   straight: boolean;
+}
+
+/** Results that describe one item, even if it took several picks (the halves of a split hole). */
+const ONE_ITEM: ReadonlySet<MeasureKind> = new Set<MeasureKind>(["length", "circle", "hole", "cylinder"]);
+
+/** Measure mode: the picks after a click. A click adds the second item; once two are measured, it starts over. */
+export function nextMeasurePicks(picks: Pick[], pick: Pick | null, shown: Measurement | null): Pick[] {
+  if (!pick) return [];
+  const two = picks.length > 1 && !(shown && ONE_ITEM.has(shown.kind));
+  if (two) return [pick];
+  return picks.some((p) => samePick(p, pick)) ? picks : [...picks, pick];
 }
 
 export function measure(picks: Pick[], topos: Map<string, Topo>, triangles: FaceTriangles): Measurement | null {

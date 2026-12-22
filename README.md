@@ -6,6 +6,8 @@ Cadget is an open-source desktop app for makers and electronics hobbyists. You d
 
 > **Status:** early development. The CAD engine (`cadkit`), the desktop app's live 3D viewer, agent terminals and point-and-fix work today. Full checks and the export dialog are being finished. See the [roadmap](#roadmap).
 
+Website: [seemantadutta.github.io/Cadget](https://seemantadutta.github.io/Cadget/)
+
 ## Download
 
 Get the installer for Windows (x64) from the [latest release](https://github.com/seemantadutta/Cadget/releases/latest). It includes its own Python and CAD engine, so there is nothing else to install apart from your coding agent. The release notes explain the one-time security prompt, since the installer isn't code-signed yet. Cadget updates itself: it checks at startup, and from **Help → Check for Updates…**.

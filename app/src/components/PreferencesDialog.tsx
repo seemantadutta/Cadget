@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useBackend } from "../backend/context";
 import type { PrinterProfile, ProjectInfo } from "../backend/types";
 import { settings, type ThemeChoice } from "../settings";
+import type { DisplayUnits } from "../viewer/units";
 import type { ControlsMode } from "../viewer/Viewer";
 import { Dialog } from "./Dialog";
 import { volumeText } from "./format";
@@ -23,8 +24,10 @@ interface Props {
   project: ProjectInfo | null;
   theme: ThemeChoice;
   controls: ControlsMode;
+  units: DisplayUnits;
   onTheme: (t: ThemeChoice) => void;
   onControls: (c: ControlsMode) => void;
+  onUnits: (u: DisplayUnits) => void;
   onPrinter: (id: string) => Promise<void>;
   onClose: () => void;
 }
@@ -66,6 +69,16 @@ export function PreferencesDialog(props: Props) {
                   {m === "orbit" ? "Orbit (Z stays up)" : "Trackball (free rotation)"}
                 </label>
               ))}
+              <h3>Show measurements in</h3>
+              {(["mm", "in"] as DisplayUnits[]).map((u) => (
+                <label key={u} className="choice">
+                  <input type="radio" name="units" checked={props.units === u} onChange={() => props.onUnits(u)} />
+                  {u === "mm" ? "Millimetres" : "Inches"}
+                </label>
+              ))}
+              <p className="muted small">
+                Only changes how the viewer shows sizes. Models and parameters stay in millimetres, and so does what your agent is told.
+              </p>
               <h3>Keyboard</h3>
               <p className="muted small">With the view focused: 0 Iso · 7 Top · 1 Front · 3 Right · F Fit · P switch projection</p>
             </section>

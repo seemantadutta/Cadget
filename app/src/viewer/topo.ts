@@ -2,6 +2,8 @@
  * cadkit's <body>.topo.json (cadkit/topology.py) and plain-language descriptions of what the user
  * picked. Ids are only valid for one build; the agent gets geometry, never ids.
  */
+import type { Measurement } from "./measure";
+import { measurementText } from "./units";
 
 export type Vec3 = [number, number, number];
 
@@ -143,22 +145,28 @@ function cap(s: string) {
   return s[0].toUpperCase() + s.slice(1);
 }
 
-/** The short reference pasted into the agent's prompt. */
-export function summarize(picks: Pick[], topos: Map<string, Topo>): string {
+/** What is picked, in a few words: "2 faces on case". */
+export function pickedText(picks: Pick[], topos: Map<string, Topo>): string {
   if (!picks.length) return "";
   const bodies = [...new Set(picks.map((p) => p.body))];
   const on = bodies.length === 1 ? ` on ${bodies[0]}` : "";
-  let what: string;
   if (picks.length === 1) {
     const p = picks[0];
     const topo = topos.get(p.body);
-    what = topo ? shortPick(topo, p) : `a ${p.kind}${on}`;
-  } else {
-    const faces = picks.filter((p) => p.kind === "face").length;
-    const edges = picks.length - faces;
-    const parts = [faces && `${faces} face${faces === 1 ? "" : "s"}`, edges && `${edges} edge${edges === 1 ? "" : "s"}`].filter(Boolean);
-    what = `${parts.join(" and ")}${on}`;
+    return topo ? shortPick(topo, p) : `a ${p.kind}${on}`;
   }
+  const faces = picks.filter((p) => p.kind === "face").length;
+  const edges = picks.length - faces;
+  const parts = [faces && `${faces} face${faces === 1 ? "" : "s"}`, edges && `${edges} edge${edges === 1 ? "" : "s"}`].filter(Boolean);
+  return `${parts.join(" and ")}${on}`;
+}
+
+/** The short reference pasted into the agent's prompt. Always in mm. */
+export function summarize(picks: Pick[], topos: Map<string, Topo>, measurement: Measurement | null = null): string {
+  if (!picks.length) return "";
+  // One item's own description already gives its size.
+  const measured = measurement && picks.length > 1 ? `. ${measurementText(measurement, "mm")}` : "";
+  const what = pickedText(picks, topos) + measured;
   return `[Selected in the Cadorphin viewer: ${what}. Details: .cad/selection.json, picture: .cad/selection.png]`;
 }
 
@@ -177,13 +185,32 @@ function shortPick(topo: Topo, p: Pick): string {
   return `${e.type} edge ${n(e.length)} mm on ${p.body}`;
 }
 
+/** The measurement shown in the viewer, in mm whatever units the user looks at. */
+function measurementForFile(m: Measurement) {
+  const { kind, exact, ...values } = m;
+  const round = (v: number) => Math.round(v * 1000) / 1000 + 0;
+  const rounded = Object.fromEntries(
+    Object.entries(values)
+      .filter(([k, v]) => v !== undefined && k !== "at") // "at" only places the label
+      .map(([k, v]) => [k, Array.isArray(v) ? v.map(round) : round(v as number)]),
+  );
+  return {
+    description: measurementText(m, "mm"),
+    kind,
+    exact,
+    ...(exact ? {} : { note: "Approximate: measured on the display mesh, not the exact surface." }),
+    ...rounded,
+  };
+}
+
 /** What goes in .cad/selection.json: geometry the agent can match against model.py. */
-export function selectionFile(picks: Pick[], topos: Map<string, Topo>) {
+export function selectionFile(picks: Pick[], topos: Map<string, Topo>, measurement: Measurement | null = null) {
   return {
     about:
       "What the user picked in the Cadorphin viewer. Units are mm, Z is up. Find the matching feature in model.py " +
       "(usually a parameter) instead of hard-coding these coordinates. Face and edge ids are only valid for the current build.",
-    summary: summarize(picks, topos),
+    summary: summarize(picks, topos, measurement),
+    ...(measurement ? { measurement: measurementForFile(measurement) } : {}),
     picks: picks.map((p) => {
       const topo = topos.get(p.body);
       const base = { body: p.body, kind: p.kind, description: topo ? describePick(topo, p) : "" };

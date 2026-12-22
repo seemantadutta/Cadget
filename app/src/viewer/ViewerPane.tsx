@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 
 import { settings } from "../settings";
+import type { Measurement } from "./measure";
 import type { Pick } from "./topo";
+import type { DisplayUnits } from "./units";
 import { Viewer, type ControlsMode, type Projection, type ViewName, type ViewerBody, type ViewerTheme } from "./Viewer";
 
 interface Props {
@@ -10,9 +12,10 @@ interface Props {
   bboxText: string | null;
   theme: "light" | "dark";
   controlsMode: ControlsMode;
+  units: DisplayUnits;
   overlay?: React.ReactNode;
-  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights) as a PNG data URL. */
-  onSelection?: (picks: Pick[], capture: () => string) => void;
+  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. */
+  onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string) => void;
   /** Bumped by the parent to clear the selection. */
   clearSignal?: number;
   /** Problem markers. */
@@ -30,6 +33,8 @@ function readTheme(): ViewerTheme {
     gridCenter: v("--viewer-grid-center"),
     edge: v("--viewer-edge"),
     accent: v("--accent"),
+    text: v("--fg"),
+    panel: v("--panel"),
   };
 }
 
@@ -40,7 +45,7 @@ const VIEWS: [ViewName, string, string][] = [
   ["right", "Right", "3"],
 ];
 
-export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, overlay, onSelection, clearSignal, markers, focus }: Props) {
+export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, units, overlay, onSelection, clearSignal, markers, focus }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const viewer = useRef<Viewer | null>(null);
   const [projection, setProjection] = useState<Projection>(settings.get("projection"));
@@ -61,7 +66,7 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, over
   useEffect(() => {
     const v = new Viewer(host.current!, readTheme());
     viewer.current = v;
-    v.onSelectionChange = (picks) => selectionCb.current?.(picks, () => v.capture());
+    v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture());
     v.setProjection(settings.get("projection"));
     return () => {
       v.dispose();
@@ -85,6 +90,8 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, over
   }, [theme]);
 
   useEffect(() => viewer.current?.setControlsMode(controlsMode), [controlsMode]);
+
+  useEffect(() => viewer.current?.setUnits(units), [units]);
 
   const chooseProjection = (p: Projection) => {
     viewer.current?.setProjection(p);

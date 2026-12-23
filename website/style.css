@@ -48,8 +48,10 @@ a:hover { color: var(--red); }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; padding: 26px 0; }
 .name { display: flex; align-items: center; gap: 10px; color: inherit; font-size: 25px; font-weight: 700; text-decoration: none; }
-#theme { margin-left: auto; padding: 5px 12px; border: 1px solid var(--line); border-radius: 4px; background: none; color: inherit; font: inherit; font-size: 16px; cursor: pointer; }
-#theme:hover { border-color: var(--quiet); }
+#theme { display: grid; place-items: center; width: 42px; height: 42px; margin-left: auto; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; color: var(--quiet); cursor: pointer; }
+#theme:hover { border-color: var(--quiet); color: var(--text); }
+#theme svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+:root[data-theme="dark"] .sun, :root[data-theme="light"] .moon { display: none; }
 nav { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 17px; }
 
 h1, h2, main > p, main > ul, main > pre { max-width: 660px; }
@@ -82,7 +84,7 @@ footer p { max-width: 660px; margin: 6px 0; }
 @media (max-width: 640px) {
   body { padding: 0 18px; font-size: 18px; }
   header { position: relative; }
-  #theme { position: absolute; top: 27px; right: 0; }
+  #theme { position: absolute; top: 22px; right: 0; }
   h1 { margin-top: 22px; font-size: 31px; }
   h2 { margin-top: 50px; font-size: 24px; }
 }

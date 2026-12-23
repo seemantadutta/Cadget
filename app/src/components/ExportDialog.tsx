@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useBackend } from "../backend/context";
-import type { BodyInfo, CheckReport, ExportResult, Problem } from "../backend/types";
+import type { BodyInfo, CheckReport, ExportResult, Problem, Slicer } from "../backend/types";
 import { projectKey, settings, type ExportFormat } from "../settings";
 import { Dialog } from "./Dialog";
 
@@ -26,6 +26,8 @@ interface Props {
   only?: string;
   /** Runs the full check and updates the Problems tab. */
   runCheck: () => Promise<CheckReport | null>;
+  /** Something went wrong after a successful export (the slicer didn't start). */
+  onError: (message: string) => void;
   onExported: (outcome: ExportOutcome) => void;
   /** "Fix": close and show the Problems tab. */
   onFix: () => void;
@@ -48,7 +50,7 @@ function initialPicks(key: string, bodies: BodyInfo[], only?: string) {
   return new Set(bodies.map((b) => b.name).filter((n) => !excluded.has(n)));
 }
 
-export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onExported, onFix, onClose }: Props) {
+export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onError, onExported, onFix, onClose }: Props) {
   const backend = useBackend();
   const key = projectKey(projectRoot);
   const [format, setFormat] = useState<ExportFormat>(settings.get("exportFormat"));
@@ -58,6 +60,14 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
   const [picked, setPicked] = useState(() => initialPicks(key, bodies, only));
   const [phase, setPhase] = useState<Phase>({ kind: "setup" });
   const [error, setError] = useState<string | null>(null);
+  const [slicer, setSlicer] = useState<Slicer | null>(null);
+  const [toSlicer, setToSlicer] = useState(false); // which button started the export
+  useEffect(() => {
+    backend.listSlicers().then(
+      (all) => setSlicer(all.find((s) => s.id === settings.get("slicer")) ?? all[0] ?? null),
+      () => setSlicer(null),
+    );
+  }, [backend]);
   const busy = phase.kind === "checking" || phase.kind === "exporting";
 
   const allNames = bodies.map((b) => b.name);
@@ -93,7 +103,7 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
     }
   };
 
-  const doExport = async (force: boolean, warnings: Problem[]) => {
+  const doExport = async (force: boolean, warnings: Problem[], open: boolean) => {
     setPhase({ kind: "exporting" });
     try {
       // All bodies: no list, so the file names stay <project>.3mf / .step
@@ -104,6 +114,7 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
         return;
       }
       remember();
+      if (open && slicer) backend.openInSlicer(slicer.id, result.files).catch((e) => onError(String(e)));
       onExported({ result, warnings, folder: folder ?? DEFAULT_DIR });
       onClose();
     } catch (e) {
@@ -112,7 +123,8 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
     }
   };
 
-  const start = async () => {
+  const start = async (open: boolean) => {
+    setToSlicer(open);
     setError(null);
     setPhase({ kind: "checking" });
     const report = await runCheck(); // all bodies, so the Problems tab stays complete
@@ -130,7 +142,7 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
     const errors = relevant.filter((p) => p.severity === "error");
     const warnings = relevant.filter((p) => p.severity === "warning");
     if (errors.length) setPhase({ kind: "errors", errors, warnings });
-    else await doExport(false, warnings);
+    else await doExport(false, warnings, open);
   };
 
   if (phase.kind === "errors") {
@@ -154,8 +166,8 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
           <button className="btn" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn" onClick={() => void doExport(true, phase.warnings)}>
-            Export anyway
+          <button className="btn" onClick={() => void doExport(true, phase.warnings, toSlicer)}>
+            {toSlicer && slicer ? `Open in ${slicer.name} anyway` : "Export anyway"}
           </button>
           <button className="btn primary" onClick={onFix} autoFocus>
             Fix
@@ -171,7 +183,7 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
         className="form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (chosenNames.length) void start();
+          if (chosenNames.length) void start(false);
         }}
       >
         {choose && (
@@ -256,6 +268,17 @@ export function ExportDialog({ projectRoot, bodies, hidden, only, runCheck, onEx
           <button type="button" className="btn" onClick={onClose} disabled={busy}>
             Cancel
           </button>
+          {slicer && (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void start(true)}
+              disabled={busy || !chosenNames.length}
+              title={`Export, then open the ${format.toUpperCase()} in ${slicer.name}`}
+            >
+              Open in {slicer.name}
+            </button>
+          )}
           <button
             type="submit"
             className="btn primary"

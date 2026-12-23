@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { useBackend } from "../backend/context";
-import type { PrinterProfile, ProjectInfo } from "../backend/types";
+import type { PrinterProfile, ProjectInfo, Slicer } from "../backend/types";
 import { settings, type ThemeChoice } from "../settings";
 import type { DisplayUnits } from "../viewer/units";
 import type { ControlsMode } from "../viewer/Viewer";
@@ -90,6 +90,14 @@ export function PreferencesDialog(props: Props) {
 }
 
 function ExportSection() {
+  const backend = useBackend();
+  const [slicers, setSlicers] = useState<Slicer[] | null>(null);
+  const [slicer, setSlicer] = useState(settings.get("slicer"));
+  useEffect(() => {
+    backend.listSlicers().then(setSlicers, () => setSlicers([]));
+  }, [backend]);
+  // A chosen slicer that was uninstalled falls back to the first one, like in the export dialog
+  const current = slicers?.find((s) => s.id === slicer) ?? slicers?.[0];
   const [choose, setChoose] = useState(settings.get("exportChooseBodies"));
   return (
     <section>
@@ -106,6 +114,26 @@ function ExportSection() {
         Ask which bodies to export
       </label>
       <p className="muted small">The export dialog lists the bodies so you can leave some out. When off, every export includes all bodies.</p>
+      <h3>Slicer</h3>
+      {slicers?.map((s) => (
+        <label key={s.id} className="choice">
+          <input
+            type="radio"
+            name="slicer"
+            checked={s === current}
+            onChange={() => {
+              setSlicer(s.id);
+              settings.set("slicer", s.id);
+            }}
+          />
+          {s.name}
+        </label>
+      ))}
+      <p className="muted small">
+        {slicers?.length === 0
+          ? "No slicer found. Cadget looks for Bambu Studio, OrcaSlicer and PrusaSlicer in their usual folders."
+          : "The export dialog can open the model in this slicer."}
+      </p>
     </section>
   );
 }

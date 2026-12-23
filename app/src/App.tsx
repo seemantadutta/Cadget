@@ -685,6 +685,11 @@ export function App() {
           hidden={hidden}
           only={dialog.only}
           runCheck={() => runCheck("full")}
+          onError={(e) => {
+            log("error", e);
+            setTab("log");
+            setPanelOpen(true);
+          }}
           onExported={onExported}
           onFix={() => {
             setDialog(null);

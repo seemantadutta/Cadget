@@ -199,6 +199,12 @@ export interface CheckReport {
 }
 
 /** Output of `cadkit export --json`. */
+/** A slicer installed on this computer. */
+export interface Slicer {
+  id: string;
+  name: string;
+}
+
 export interface ExportResult {
   ok: boolean;
   exit_code: number;
@@ -249,6 +255,11 @@ export interface Backend {
   export(format: "step" | "stl" | "3mf", outDir?: string, force?: boolean, bodies?: string[]): Promise<ExportResult>;
   /** Opens a folder (absolute, or relative to the project) in the system file manager. */
   revealFolder(path: string): Promise<void>;
+
+  /** The slicers installed on this computer, best known first. */
+  listSlicers(): Promise<Slicer[]>;
+  /** Opens exported files (as `export` returned them) in a slicer. It stays open when Cadget closes. */
+  openInSlicer(id: string, files: string[]): Promise<void>;
 
   /** Opens Cadget's website in the user's browser. */
   openWebsite(): Promise<void>;

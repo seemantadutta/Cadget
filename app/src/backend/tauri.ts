@@ -24,6 +24,7 @@ import type {
   ProjectTemplate,
   ProjectInfo,
   SetParamsResult,
+  Slicer,
   StartupProject,
   TerminalId,
   Unsubscribe,
@@ -196,6 +197,14 @@ export class TauriBackend implements Backend {
 
   export(format: "step" | "stl" | "3mf", outDir?: string, force?: boolean, bodies?: string[]) {
     return invoke<ExportResult>("export", { format, outDir: outDir ?? null, force: force ?? false, bodies: bodies ?? null });
+  }
+
+  listSlicers() {
+    return invoke<Slicer[]>("list_slicers");
+  }
+
+  async openInSlicer(id: string, files: string[]) {
+    await invoke("open_in_slicer", { slicer: id, files });
   }
 
   async openWebsite() {

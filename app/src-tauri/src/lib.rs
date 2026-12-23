@@ -6,6 +6,7 @@ mod build_cache;
 mod engine;
 mod history;
 mod reaper;
+mod slicer;
 mod terminal;
 
 use std::path::{Path, PathBuf};
@@ -500,10 +501,20 @@ fn open_website() -> Result<(), String> {
         "xdg-open"
     };
     // A browser this starts must not close with Cadget
-    let _ = reaper::let_new_children_outlive_app(true);
-    let started = std::process::Command::new(program).arg(WEBSITE).spawn();
-    let _ = reaper::let_new_children_outlive_app(false);
-    started.map(|_| ()).map_err(|e| format!("Could not open {WEBSITE}: {e}"))
+    reaper::spawn_outliving_app(std::process::Command::new(program).arg(WEBSITE))
+        .map_err(|e| format!("Could not open {WEBSITE}: {e}"))
+}
+
+/// The slicers installed on this computer, as `[{id, name}]`.
+#[tauri::command]
+fn list_slicers() -> Value {
+    slicer::installed()
+}
+
+/// Opens exported files in one of the slicers from `list_slicers`.
+#[tauri::command]
+fn open_in_slicer(app: AppHandle, slicer: String, files: Vec<String>) -> Result<(), String> {
+    slicer::open(&slicer, &project_root(&app)?, &files)
 }
 
 /// Change parameter values in params.toml through cadkit (format-preserving). The file
@@ -799,6 +810,8 @@ pub fn run() {
             write_selection,
             reveal_folder,
             open_website,
+            list_slicers,
+            open_in_slicer,
             list_profiles,
             set_profile,
             open_terminal,

@@ -173,6 +173,17 @@ export class MockBackend implements Backend {
     return { ok: true, exit_code: 0, files, problems: [], errors: [], notes: [] };
   }
 
+  async listSlicers() {
+    return [
+      { id: "bambu", name: "Bambu Studio" },
+      { id: "orca", name: "OrcaSlicer" },
+    ];
+  }
+
+  async openInSlicer(id: string, files: string[]) {
+    console.info("[mock] open in slicer:", id, files.join(", "));
+  }
+
   async openWebsite() {
     window.open(WEBSITE, "_blank", "noopener");
   }

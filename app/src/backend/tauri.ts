@@ -203,6 +203,10 @@ export class TauriBackend implements Backend {
     return invoke<Slicer[]>("list_slicers");
   }
 
+  chooseSlicer() {
+    return invoke<boolean>("choose_slicer");
+  }
+
   async openInSlicer(id: string, files: string[]) {
     await invoke("open_in_slicer", { slicer: id, files });
   }

@@ -505,16 +505,40 @@ fn open_website() -> Result<(), String> {
         .map_err(|e| format!("Could not open {WEBSITE}: {e}"))
 }
 
-/// The slicers installed on this computer, as `[{id, name}]`.
+/// Where the user's own slicer is remembered.
+fn slicer_store(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_config_dir().map(|d| d.join("slicer.txt")).map_err(|e| e.to_string())
+}
+
+/// The slicers on this computer, as `[{id, name}]`, with the user's own program last.
 #[tauri::command]
-fn list_slicers() -> Value {
-    slicer::installed()
+fn list_slicers(app: AppHandle) -> Result<Value, String> {
+    Ok(slicer::installed(&slicer_store(&app)?))
+}
+
+/// "Other program…": lets the user pick their slicer. False if they cancelled.
+#[tauri::command]
+async fn choose_slicer(app: AppHandle) -> Result<bool, String> {
+    blocking(move || {
+        use tauri_plugin_dialog::DialogExt;
+        let mut dialog = app.dialog().file().set_title("Choose your slicer");
+        if let Some(window) = app.get_webview_window("main") {
+            dialog = dialog.set_parent(&window);
+        }
+        if cfg!(windows) {
+            dialog = dialog.add_filter("Programs", &["exe"]);
+        }
+        let Some(file) = dialog.blocking_pick_file() else { return Ok(false) };
+        slicer::set_other(&slicer_store(&app)?, &file.into_path().map_err(|e| e.to_string())?)?;
+        Ok(true)
+    })
+    .await
 }
 
 /// Opens exported files in one of the slicers from `list_slicers`.
 #[tauri::command]
 fn open_in_slicer(app: AppHandle, slicer: String, files: Vec<String>) -> Result<(), String> {
-    slicer::open(&slicer, &project_root(&app)?, &files)
+    slicer::open(&slicer_store(&app)?, &slicer, &project_root(&app)?, &files)
 }
 
 /// Change parameter values in params.toml through cadkit (format-preserving). The file
@@ -811,6 +835,7 @@ pub fn run() {
             reveal_folder,
             open_website,
             list_slicers,
+            choose_slicer,
             open_in_slicer,
             list_profiles,
             set_profile,

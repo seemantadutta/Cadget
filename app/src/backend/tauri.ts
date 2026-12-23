@@ -159,7 +159,7 @@ export class TauriBackend implements Backend {
     if (!update) throw new Error("No update to install. Check for updates first.");
     let total = 0;
     let done = 0;
-    await update.downloadAndInstall((e) => {
+    await update.download((e) => {
       if (e.event === "Started") {
         total = e.data.contentLength ?? 0;
         onProgress?.(total ? 0 : null);
@@ -168,6 +168,13 @@ export class TauriBackend implements Backend {
         onProgress?.(total ? Math.min(done / total, 1) : null);
       }
     });
+    await invoke("allow_installer", { allow: true });
+    try {
+      await update.install();
+    } catch (e) {
+      await invoke("allow_installer", { allow: false });
+      throw e;
+    }
     await relaunch(); // Windows never gets here: the installer closes the app itself
   }
 

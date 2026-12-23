@@ -745,6 +745,13 @@ fn load_asset(app: AppHandle, path: String) -> Result<tauri::ipc::Response, Stri
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// Called right before an update is installed, and again with false if that fails: the installer
+/// must keep running after the app exits, unlike everything else the app starts.
+#[tauri::command]
+fn allow_installer(allow: bool) -> Result<(), String> {
+    reaper::let_new_children_outlive_app(allow)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     reaper::kill_children_with_app(); // before anything starts a child process
@@ -777,7 +784,8 @@ pub fn run() {
             open_terminal,
             write_terminal,
             resize_terminal,
-            close_terminal
+            close_terminal,
+            allow_installer
         ])
         .manage(Terminals::default())
         .setup(|app| {

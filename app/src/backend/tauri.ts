@@ -198,6 +198,10 @@ export class TauriBackend implements Backend {
     return invoke<ExportResult>("export", { format, outDir: outDir ?? null, force: force ?? false, bodies: bodies ?? null });
   }
 
+  async openWebsite() {
+    await invoke("open_website");
+  }
+
   async revealFolder(path: string) {
     await invoke("reveal_folder", { path });
   }

@@ -487,6 +487,25 @@ fn reveal_folder(app: AppHandle, path: String) -> Result<(), String> {
         .map_err(|e| format!("Could not open {}: {e}", dir.display()))
 }
 
+/// Opens Cadget's website in the user's browser. The address is fixed here, so the page can't be
+/// used to open anything else.
+#[tauri::command]
+fn open_website() -> Result<(), String> {
+    const WEBSITE: &str = "https://seemantadutta.github.io/Cadget/"; // keep in step with config.ts
+    let program = if cfg!(windows) {
+        "explorer"
+    } else if cfg!(target_os = "macos") {
+        "open"
+    } else {
+        "xdg-open"
+    };
+    // A browser this starts must not close with Cadget
+    let _ = reaper::let_new_children_outlive_app(true);
+    let started = std::process::Command::new(program).arg(WEBSITE).spawn();
+    let _ = reaper::let_new_children_outlive_app(false);
+    started.map(|_| ()).map_err(|e| format!("Could not open {WEBSITE}: {e}"))
+}
+
 /// Change parameter values in params.toml through cadkit (format-preserving). The file
 /// watcher then sees the change and the UI rebuilds, exactly as if an agent had edited it.
 #[tauri::command]
@@ -779,6 +798,7 @@ pub fn run() {
             set_limits,
             write_selection,
             reveal_folder,
+            open_website,
             list_profiles,
             set_profile,
             open_terminal,

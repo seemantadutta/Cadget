@@ -15,6 +15,7 @@ import {
   type TerminalId,
   type Unsubscribe,
 } from "./types";
+import { WEBSITE } from "../config";
 import infoFixture from "./fixtures/enclosure/info.json";
 import manifest from "./fixtures/enclosure/manifest.json";
 
@@ -170,6 +171,10 @@ export class MockBackend implements Backend {
         ? names.map((b) => `.cad/export/demo-${b}.stl`)
         : [`.cad/export/demo${bodies?.length === 1 ? `-${bodies[0]}` : ""}.${format}`];
     return { ok: true, exit_code: 0, files, problems: [], errors: [], notes: [] };
+  }
+
+  async openWebsite() {
+    window.open(WEBSITE, "_blank", "noopener");
   }
 
   async revealFolder(path: string) {

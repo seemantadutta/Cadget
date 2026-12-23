@@ -677,7 +677,7 @@ export function App() {
           onClose={closeDialog}
         />
       )}
-      {dialog?.kind === "about" && <AboutDialog engine={state.engine} onClose={closeDialog} />}
+      {dialog?.kind === "about" && <AboutDialog engine={state.engine} onError={(e) => log("error", e)} onClose={closeDialog} />}
       {dialog?.kind === "export" && state.project && (
         <ExportDialog
           projectRoot={state.project.root}

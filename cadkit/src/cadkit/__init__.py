@@ -4,7 +4,7 @@ from .body import Body
 from .fncache import cached
 from .params import Params, load_params
 
-__version__ = "1.2.0"
+__version__ = "1.2.1"
 APP_NAME = "Cadget"
 
 __all__ = ["Body", "cached", "Params", "load_params", "__version__", "APP_NAME"]

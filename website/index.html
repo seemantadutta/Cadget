@@ -43,6 +43,7 @@ try { if (localStorage.getItem("theme") === "light") document.documentElement.da
   <p class="get">
     <a class="button" id="download" href="https://github.com/seemantadutta/Cadget/releases/latest">Download for Windows</a>
     <span id="version">The latest version, from GitHub</span>
+    <a id="other" href="https://github.com/seemantadutta/Cadget/releases/latest">Mac version</a>
   </p>
 
   <figure class="wide">
@@ -95,11 +96,11 @@ try { if (localStorage.getItem("theme") === "light") document.documentElement.da
 
   <ul>
     <li>Cadget doesn&rsquo;t come with an agent. Bring your own, which may need a paid account, or write <code>model.py</code> by hand.</li>
-    <li>The installer isn&rsquo;t signed yet, so Windows will warn you about it. Choose <i>More info</i>, then <i>Run anyway</i>.</li>
+    <li>The installer isn&rsquo;t signed yet, so Windows will warn you about it. Choose <i>More info</i>, then <i>Run anyway</i>. A Mac blocks it the first time: open <i>System Settings</i>, then <i>Privacy &amp; Security</i>, and choose <i>Open Anyway</i>.</li>
     <li>It takes about 760&nbsp;MB once installed. Most of that is its own copy of Python and the CAD library, so there is nothing else to set up.</li>
     <li>Opening a project runs its Python code. Only open projects from people you trust.</li>
     <li>There is no account and no tracking. Cadget does contact GitHub when it starts, to look for a new version. What your agent sends is up to your agent.</li>
-    <li>It is for Windows only at the moment. On a Mac or Linux you can <a href="https://github.com/seemantadutta/Cadget#readme">run it from source</a>.</li>
+    <li>It runs on Windows and on Macs with Apple Silicon (M1 or newer). On Linux or an older Mac you can <a href="https://github.com/seemantadutta/Cadget#readme">run it from source</a>.</li>
   </ul></main>
 
 <footer>
@@ -121,15 +122,27 @@ themeButton.onclick = () => {
 };
 nameButton();
 
-// Point the button straight at the newest installer. If this fails, it still opens the latest release.
+const systems = {
+  windows: { name: "Windows", file: "_x64-setup.exe", chip: "64-bit" },
+  mac: { name: "Mac", file: "_aarch64.dmg", chip: "Apple Silicon" },
+};
+const isMac = /^Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2; // iPads say Mac too
+const [mine, other] = isMac ? [systems.mac, systems.windows] : [systems.windows, systems.mac];
+const button = document.getElementById("download"), otherLink = document.getElementById("other");
+button.textContent = `Download for ${mine.name}`;
+otherLink.textContent = `${other.name} version`;
+
+// Point both links straight at the newest installers. If this fails, they still open the latest release.
 fetch("https://api.github.com/repos/seemantadutta/Cadget/releases/latest")
   .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
   .then((release) => {
-    const file = release.assets.find((a) => a.name.endsWith("_x64-setup.exe"));
+    const find = (system) => release.assets.find((a) => a.name.endsWith(system.file));
+    otherLink.href = find(other)?.browser_download_url ?? otherLink.href;
+    const file = find(mine);
     if (!file) return;
-    document.getElementById("download").href = file.browser_download_url;
+    button.href = file.browser_download_url;
     document.getElementById("version").textContent =
-      `Version ${release.tag_name.replace(/^v/, "")}, ${Math.round(file.size / 1e6)} MB, 64-bit`;
+      `Version ${release.tag_name.replace(/^v/, "")}, ${Math.round(file.size / 1e6)} MB, ${mine.chip}`;
   })
   .catch(() => {});
 </script>

@@ -28,3 +28,13 @@ Thumbs.db
 
 # Bundled Python for release builds (scripts/bundle_python.py)
 app/src-tauri/python/
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+.claude/settings.local.json

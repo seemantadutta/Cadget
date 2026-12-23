@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     port: 1420,
     strictPort: true,
+    fs: { allow: [".."] }, // About shows the LICENSE file from the repository's root
     // Rust build output changes constantly and locks files on Windows; never watch it.
     watch: { ignored: ["**/src-tauri/**"] },
   },

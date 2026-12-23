@@ -249,6 +249,9 @@ export interface Backend {
   export(format: "step" | "stl" | "3mf", outDir?: string, force?: boolean, bodies?: string[]): Promise<ExportResult>;
   /** Opens a folder (absolute, or relative to the project) in the system file manager. */
   revealFolder(path: string): Promise<void>;
+
+  /** Opens Cadget's website in the user's browser. */
+  openWebsite(): Promise<void>;
   readFile(path: string): Promise<string>;
   /**
    * Point-and-fix: writes .cad/selection.json (and the highlighted screenshot as .cad/selection.png)

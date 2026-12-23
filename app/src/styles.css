@@ -769,11 +769,12 @@ pre,
 /* About */
 
 .about {
-  max-width: 400px;
+  max-width: 610px;
 }
 
 .about-body {
-  padding: 20px 24px 8px;
+  overflow-y: auto; /* small windows */
+  padding: 20px 24px 16px;
   text-align: center;
 }
 
@@ -794,6 +795,20 @@ pre,
   margin: 4px auto 14px;
   border-collapse: collapse;
   text-align: left;
+}
+
+.about-license {
+  height: 200px;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: left;
+  user-select: text;
 }
 
 .about-versions th {

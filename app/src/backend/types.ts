@@ -199,6 +199,15 @@ export interface CheckReport {
 }
 
 /** Output of `cadkit export --json`. */
+/** A slicer installed on this computer. */
+export interface Slicer {
+  /** "other" is the program the user picked with `chooseSlicer`. */
+  id: string;
+  name: string;
+  /** Only for "other". */
+  path?: string;
+}
+
 export interface ExportResult {
   ok: boolean;
   exit_code: number;
@@ -249,6 +258,13 @@ export interface Backend {
   export(format: "step" | "stl" | "3mf", outDir?: string, force?: boolean, bodies?: string[]): Promise<ExportResult>;
   /** Opens a folder (absolute, or relative to the project) in the system file manager. */
   revealFolder(path: string): Promise<void>;
+
+  /** The slicers installed on this computer, best known first, then the user's own choice. */
+  listSlicers(): Promise<Slicer[]>;
+  /** Lets the user pick another program as the slicer "other". False if they cancelled. */
+  chooseSlicer(): Promise<boolean>;
+  /** Opens exported files (as `export` returned them) in a slicer. It stays open when Cadget closes. */
+  openInSlicer(id: string, files: string[]): Promise<void>;
 
   /** Opens Cadget's website in the user's browser. */
   openWebsite(): Promise<void>;

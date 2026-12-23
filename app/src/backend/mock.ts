@@ -12,6 +12,7 @@ import {
   type ProjectTemplate,
   type ProjectInfo,
   type SetParamsResult,
+  type Slicer,
   type TerminalId,
   type Unsubscribe,
 } from "./types";
@@ -171,6 +172,25 @@ export class MockBackend implements Backend {
         ? names.map((b) => `.cad/export/demo-${b}.stl`)
         : [`.cad/export/demo${bodies?.length === 1 ? `-${bodies[0]}` : ""}.${format}`];
     return { ok: true, exit_code: 0, files, problems: [], errors: [], notes: [] };
+  }
+
+  private slicers: Slicer[] = [
+    { id: "bambu", name: "Bambu Studio" },
+    { id: "orca", name: "OrcaSlicer" },
+  ];
+
+  async listSlicers() {
+    return this.slicers;
+  }
+
+  async chooseSlicer() {
+    const other = { id: "other", name: "UltiMaker-Cura", path: "C:\\Program Files\\UltiMaker Cura\\UltiMaker-Cura.exe" };
+    this.slicers = [...this.slicers.filter((s) => s.id !== "other"), other];
+    return true;
+  }
+
+  async openInSlicer(id: string, files: string[]) {
+    console.info("[mock] open in slicer:", id, files.join(", "));
   }
 
   async openWebsite() {

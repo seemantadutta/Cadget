@@ -25,6 +25,8 @@ interface Settings {
   /** The export dialog's last format, and its output folder per project (missing = .cad/export). */
   exportFormat: ExportFormat;
   exportDirs: Record<string, string>;
+  /** The slicer "Open in ..." uses (null = the first one installed). */
+  slicer: string | null;
   /** The export dialog lists the bodies to choose from (off = always export all of them). */
   exportChooseBodies: boolean;
   /** Per project: bodies the user left out of the last export. Stored as left-out names so new bodies start ticked. */
@@ -62,6 +64,7 @@ const DEFAULTS: Settings = {
   confirmCloseTerminals: true,
   exportFormat: "3mf",
   exportDirs: {},
+  slicer: null,
   exportChooseBodies: true,
   exportExcluded: {},
   sidebarFolds: {},

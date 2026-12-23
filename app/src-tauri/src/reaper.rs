@@ -12,8 +12,8 @@
 //! The trade-off: a program started from a Cadget terminal also closes with the app, even a
 //! GUI program such as an editor. That is the same as closing any terminal window.
 //!
-//! The exceptions are the installer of an update, which the app starts before it exits, and the
-//! user's browser when a link opens it. Both have to stay out of the job. See `let_new_children_outlive_app`.
+//! The exceptions are the installer of an update, which the app starts before it exits, and other
+//! programs opened for the user: the browser and the slicer. They have to stay out of the job. See `let_new_children_outlive_app`.
 
 /// The job, once the app is in it. A raw handle as a number, because handles are not `Sync`.
 #[cfg(windows)]
@@ -71,8 +71,8 @@ pub fn kill_children_with_app() {
 pub fn kill_children_with_app() {}
 
 /// While on, processes the app starts are not in its job, so they keep running when it exits.
-/// Everything started earlier still ends with the app. Only for starting an update's installer or
-/// the user's browser.
+/// Everything started earlier still ends with the app. Only for starting an update's installer;
+/// for other programs use `spawn_outliving_app`.
 #[cfg(windows)]
 pub fn let_new_children_outlive_app(on: bool) -> Result<(), String> {
     match JOB.get() {
@@ -86,6 +86,14 @@ pub fn let_new_children_outlive_app(on: bool) -> Result<(), String> {
 #[cfg(not(windows))]
 pub fn let_new_children_outlive_app(_on: bool) -> Result<(), String> {
     Ok(())
+}
+
+/// Starts a program that stays open when the app closes.
+pub fn spawn_outliving_app(cmd: &mut std::process::Command) -> std::io::Result<()> {
+    let _ = let_new_children_outlive_app(true);
+    let started = cmd.spawn();
+    let _ = let_new_children_outlive_app(false);
+    started.map(|_| ())
 }
 
 #[cfg(all(test, windows))]

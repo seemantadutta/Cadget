@@ -40,6 +40,7 @@
     "publisher": "Cadget",
     "category": "Graphics and Design",
     "shortDescription": "Design 3D-printable parts by talking to your coding agent",
+    "licenseFile": "../../LICENSE",
     "windows": {
       "nsis": {
         "installMode": "currentUser"

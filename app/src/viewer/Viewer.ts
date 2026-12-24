@@ -270,9 +270,29 @@ export class Viewer {
   setExploded(amount: number) {
     const next = THREE.MathUtils.clamp(amount, 0, 1);
     if (next === this.exploded) return;
+    const before = this.visibleBox();
     this.exploded = next;
     this.placeBodies();
+    this.keepFraming(before, this.visibleBox());
     this.refreshHighlights();
+  }
+
+  /**
+   * Move and zoom the camera along with the model's bounding sphere, so the model fills as much of
+   * the view after as before. Pulling the bodies back together brings the first view back.
+   */
+  private keepFraming(before: THREE.Box3 | null, after: THREE.Box3 | null) {
+    if (!before || !after) return;
+    const [a, b] = [before, after].map((box) => box.getBoundingSphere(new THREE.Sphere()));
+    const k = b.radius / a.radius;
+    if (!Number.isFinite(k) || k <= 0) return;
+    this.animation = null;
+    for (const v of [this.target, this.camera.position]) v.sub(a.center).multiplyScalar(k).add(b.center);
+    if (this.camera === this.ortho) {
+      this.ortho.zoom /= k;
+      this.updateProjection();
+    }
+    this.controls.update();
   }
 
   get isExploded(): boolean {

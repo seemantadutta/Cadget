@@ -72,7 +72,58 @@ def _fmt(v: float) -> str:
     return f"{v:.1f}"
 
 
+# ------------------------------------------------------------------ overhangs
+
+# Steeper than this from vertical, a surface usually needs supports. The app's Overhangs view
+# (app/src/viewer/overhang.ts) uses the same rule, so change both.
+OVERHANG_DEG = 45.0
+OVERHANG_SLACK_DEG = 1.0  # a 45 degree chamfer is fine
+ON_PLATE_MM = 0.05
+MIN_OVERHANG_MM2 = 5.0
+
+
+def overhang(body: Body) -> dict[str, Any] | None:
+    """Downward surfaces that hang in the air when the body prints as modelled: total area, and the middle of the largest."""
+    v, t, fid = _mesh_arrays(body.shape)
+    if not len(t):
+        return None
+    a, b, c = v[t[:, 0]], v[t[:, 1]], v[t[:, 2]]
+    cross = np.cross(b - a, c - a)
+    area = np.linalg.norm(cross, axis=1) / 2
+    ok = area > 1e-12
+    a, b, c, cross, area, fid = a[ok], b[ok], c[ok], cross[ok], area[ok], fid[ok]
+    down = -cross[:, 2] / (2 * area)
+    middle = (a + b + c) / 3
+    top = np.maximum(np.maximum(a[:, 2], b[:, 2]), c[:, 2])
+    hangs = (down > math.sin(math.radians(OVERHANG_DEG + OVERHANG_SLACK_DEG))) & (top > v[:, 2].min() + ON_PLATE_MM)
+    total = float(area[hangs].sum())
+    if total < MIN_OVERHANG_MM2:
+        return None
+    per_face = np.bincount(fid[hangs], weights=area[hangs])
+    worst = hangs & (fid == int(per_face.argmax()))
+    where = np.average(middle[worst], axis=0, weights=area[worst])
+    return {"area_mm2": round(total, 1), "location": [round(float(x), 2) for x in where]}
+
+
 # ------------------------------------------------------------------ thin walls
+
+
+MIN_EXIT_COS = 0.2
+
+
+def _exit_square(inter, w: float, direction) -> float:
+    """How squarely the ray leaves through the face at parameter w: 1 straight through, 0 along it."""
+    from OCP.BRepAdaptor import BRepAdaptor_Surface
+    from OCP.gp import gp_Pnt, gp_Vec
+
+    k = min(range(1, inter.NbPnt() + 1), key=lambda i: abs(inter.WParameter(i) - w))
+    du, dv = gp_Vec(), gp_Vec()
+    BRepAdaptor_Surface(inter.Face(k)).D1(inter.UParameter(k), inter.VParameter(k), gp_Pnt(), du, dv)
+    n = du.Crossed(dv)
+    size = n.Magnitude()
+    if size < 1e-12:
+        return 1.0  # a pole or a tip of the surface: no normal to compare with
+    return abs(n.X() * direction[0] + n.Y() * direction[1] + n.Z() * direction[2]) / size
 
 
 def thin_walls(name: str, body: Body, min_wall: float, nozzle: float) -> list[Problem]:
@@ -120,7 +171,10 @@ def thin_walls(name: str, body: Body, min_wall: float, nozzle: float) -> list[Pr
         else:
             thickness = ws[0] + eps
         if thickness < min_wall - 0.02:
-            thin.append((thickness, p - nv * (thickness / 2)))  # the middle of the wall
+            # A curved face's triangles can lean a little, so a ray starting close to the face's rim
+            # may leave through the face next to it, almost sideways. That is a corner, not a wall.
+            if _exit_square(inter, ws[1] if ws[0] < entry else ws[0], nv) > MIN_EXIT_COS:
+                thin.append((thickness, p - nv * (thickness / 2)))  # the middle of the wall
 
     if not thin:
         return []

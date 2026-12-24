@@ -388,11 +388,13 @@ async fn create_project(
     template: String,
     profile: String,
     description: Option<String>,
+    fit_clearance: Option<f64>,
 ) -> Result<String, String> {
     blocking(move || {
         let parent = clean_path(Path::new(&parent))?;
         let dir = parent.join(valid_folder_name(&name)?);
-        let req = json!({"op": "new", "dir": dir, "template": template, "profile": profile, "description": description});
+        let req = json!({"op": "new", "dir": dir, "template": template, "profile": profile, "description": description,
+                         "fit_clearance_mm": fit_clearance});
         let res = engine_request(&app, req, BUILD_TIMEOUT)?;
         if res["ok"] != json!(true) {
             return Err(res["errors"][0].as_str().unwrap_or("Could not create the project").to_string());
@@ -635,6 +637,20 @@ async fn list_profiles(app: AppHandle) -> Result<Value, String> {
     .await
 }
 
+/// The parts library: bundled parts plus the open project's own `parts/` folder.
+#[tauri::command]
+async fn list_parts(app: AppHandle) -> Result<Value, String> {
+    blocking(move || {
+        let root = project_root(&app).ok();
+        let res = engine_request(&app, json!({"op": "parts", "project": root}), BUILD_TIMEOUT)?;
+        if res["ok"] != json!(true) {
+            return Err(res["errors"][0].as_str().unwrap_or("Could not list the parts").to_string());
+        }
+        Ok(res["parts"].clone())
+    })
+    .await
+}
+
 /// Sets the open project's printer (`profile` in project.toml, via cadkit). As with parameters,
 /// the watcher sees the file change and the UI refreshes and rebuilds.
 #[tauri::command]
@@ -649,6 +665,24 @@ async fn set_profile(app: AppHandle, profile: String) -> Result<Value, String> {
         let label = format!("printer {}", res["profile"]["name"].as_str().unwrap_or("change"));
         let _ = with_history(&app, &root, |h| h.record(Cause::App { label }, history::now_ms()));
         Ok(res["profile"].clone())
+    })
+    .await
+}
+
+/// Stores the gap a fit test found (`cadkit set-fit`): in project.toml, and in the parameter
+/// `fit_clearance` if the model has one.
+#[tauri::command]
+async fn set_fit(app: AppHandle, clearance_mm: f64) -> Result<Value, String> {
+    blocking(move || {
+        let root = project_root(&app)?;
+        let _ = with_history(&app, &root, |h| h.record(Cause::Files, history::now_ms()));
+        let res = engine_request(&app, json!({"op": "set_fit", "project": root, "clearance_mm": clearance_mm}), BUILD_TIMEOUT)?;
+        if res["ok"] != json!(true) {
+            return Err(res["errors"][0].as_str().unwrap_or("Could not save the fit gap").to_string());
+        }
+        let label = format!("fit gap {clearance_mm} mm");
+        let _ = with_history(&app, &root, |h| h.record(Cause::App { label }, history::now_ms()));
+        Ok(res)
     })
     .await
 }
@@ -688,7 +722,8 @@ fn build_menu(app: &tauri::App) -> tauri::Result<()> {
     let edit = edit.item(&prefs).build()?;
     // The UI shows its own shortcut for this (Ctrl+Shift+H): see above
     let history = MenuItemBuilder::with_id("toggle_history", "Show or Hide &History").build(app)?;
-    let view = SubmenuBuilder::new(app, "&View").item(&history).build()?;
+    let parts = MenuItemBuilder::with_id("parts", "&Parts Library…").build(app)?;
+    let view = SubmenuBuilder::new(app, "&View").item(&parts).item(&history).build()?;
     let help = SubmenuBuilder::new(app, "&Help").item(&updates).separator().item(&about).build()?;
     let menu = MenuBuilder::new(app).items(&[&file, &edit, &view, &help]).build()?;
     app.set_menu(menu)?;
@@ -838,7 +873,9 @@ pub fn run() {
             choose_slicer,
             open_in_slicer,
             list_profiles,
+            list_parts,
             set_profile,
+            set_fit,
             open_terminal,
             write_terminal,
             resize_terminal,

@@ -7,7 +7,7 @@
 - `path` is the project folder (default: the current folder). It must contain `model.py`.
 - `--json` prints one JSON object instead of text.
 - `--timeout SECONDS` (default 30, or the `CADKIT_TIMEOUT` environment variable). `model.py` runs in a separate worker process, which is killed when the time runs out.
-- **When the Cadget app has the project open**, `build`, `check` and `export` run in the app's engine instead of a new worker process (the result's notes say "Ran in the Cadget app's engine"). The engine has build123d loaded already, and if no project file changed since it last ran the model (usually the app's own rebuild), it reuses those bodies (`"model_reused": true`). A check after an edit then takes about as long as the app's rebuild, and well under a second after that. The app writes `.cad/engine.json` (a local port and a random token) while the project is open. If the app isn't running, is closed, has another project open or runs a different cadkit version, the command runs its own worker as before. Set `CADKIT_NO_APP=1` to always run your own.
+- **When the Cadget app has the project open**, `build`, `check`, `export` and `weight` run in the app's engine instead of a new worker process (the result's notes say "Ran in the Cadget app's engine"). The engine has build123d loaded already, and if no project file changed since it last ran the model (usually the app's own rebuild), it reuses those bodies (`"model_reused": true`). A check after an edit then takes about as long as the app's rebuild, and well under a second after that. The app writes `.cad/engine.json` (a local port and a random token) while the project is open. If the app isn't running, is closed, has another project open or runs a different cadkit version, the command runs its own worker as before. Set `CADKIT_NO_APP=1` to always run your own.
 - Exit codes:
 
 | Code | Meaning |
@@ -17,13 +17,17 @@
 | 2 | Script or project error: `model.py` raised, `params.toml` or `project.toml` is invalid, or there is no project. |
 | 3 | Timeout. |
 
-## `cadkit new <dir> [--template enclosure|blank|empty] [--profile ID] [--description TEXT]`
+## `cadkit new <dir> [--template NAME] [--profile ID] [--description TEXT] [--fit-clearance MM]`
 
 Creates a project from a template. The folder must be new or empty. It generates `CLAUDE.md`, `AGENTS.md` and `GEMINI.md` (the rules for agents; Claude Code, Codex and most others, and Gemini CLI each read their own file). With `--description`, the text is appended to each of them as a **Design brief** section after the generated rules, so an agent starts out knowing what the design is for. It also writes `project.toml` (with the chosen printer profile, default `generic-256`) and `.gitignore`.
 
 - `enclosure`: a two-part case with lid, M2.5 heat-set insert bosses, a USB-C cutout and a separate light-pipe body.
 - `blank`: a single parametric cube.
 - `empty`: nothing yet. `build()` returns no bodies, ready for you or an agent to fill in. The app's New Project dialog starts with this one.
+- `snap-box`, `wall-hook`, `cable-clip`, `drawer-divider`, `gear-pair`, `phone-stand`: small useful things to change to your own sizes.
+- `fit-test`: a plate with holes of growing clearance and a peg. Print it once to find the gap your printer needs, then store it with `cadkit set-fit`.
+
+`--fit-clearance` starts the project with that gap, as `cadkit set-fit` would. `cadkit templates` lists the templates.
 
 ## `cadkit build [path] [--quality coarse|fine]`
 
@@ -36,7 +40,8 @@ Runs `model.py` and writes one GLB per valid body to `.cad/out/<body>.glb`, plus
   "bodies": [
     {"name": "case", "material": "PETG", "color": "#3A3F4A",
      "bbox": [72.0, 44.0, 26.0], "bbox_min": [-36.0, -22.0, 0.0],
-     "volume_mm3": 21733.2, "valid": true, "glb": ".cad/out/case.glb", "topo": ".cad/out/case.topo.json"}
+     "volume_mm3": 21733.2,
+     "weight": {"density_g_cm3": 1.27, "material_known": true, "solid_g": 27.6, "skin_g": 21.4}, "valid": true, "glb": ".cad/out/case.glb", "topo": ".cad/out/case.topo.json"}
   ],
   "problems": [],
   "errors": [],
@@ -61,6 +66,7 @@ Runs `model.py` and writes one GLB per valid body to `.cad/out/<body>.glb`, plus
   - Thinner than the nozzle over 3 mm or more: an error, because that wall will not print.
   - A smaller region thinner than the nozzle (a sliver where two curves meet, say) is a warning: the slicer simply leaves it out.
 - **Small features.** Holes and slots narrower than two nozzle widths may close up, and pins that thin may not print. Both are warnings.
+- **Overhangs.** Surfaces that lean out more than 45° from vertical and don't lie on the plate, for each body printed the way it is modelled. The text output has a note per body; the JSON has `overhangs`: `[{"body", "area_mm2", "location"}]`, where the location is the middle of the largest one. It is information, not a problem: a lid is often modelled closed and printed upside down, and a short bridge or a small hole prints fine. The app's Overhangs button paints the same surfaces red.
 - **Renders.** `iso`, `top`, `front` and `right` views of all bodies, plus `section`: a front view cut through the middle, with the cut faces in red. They are written to `.cad/renders/*.png` (800 x 600), replacing the previous ones, and listed in `renders`. They are drawn in software, so they work without a display. When no body changed since the last full check, the existing renders are kept.
 
 Results for bodies whose geometry didn't change since an earlier run are reused from `.cad/cache/` (see [architecture.md](architecture.md#the-rebuild-loop-m2)). Deleting that folder is always safe.
@@ -111,17 +117,50 @@ Runs the fast checks first. If there are errors, nothing is exported and the exi
 | `stl` | `<project>-<body>.stl`: one file per body. |
 | `3mf` | `<project>.3mf`: one file, one named mesh object per body, with its material name and display colour, so slicers can assign filaments. Meshes are welded (watertight) and in millimetres. |
 
+## `cadkit weight [path] [--infill PERCENT] [--price PER_KG]`
+
+Estimates the filament each body needs, and its cost if you give a price (in any currency).
+
+```
+$ cadkit weight --infill 15 --price 20
+  box: 20.2 g (PLA)
+  lid: 9.7 g (PLA)
+About 29.9 g of filament at 15% infill, costs 0.60 (estimate, without supports)
+```
+
+The estimate counts a solid skin 0.9 mm thick (walls, top and bottom) and fills the rest to the infill percentage. The density comes from the body's `material`: a name that contains PLA, PETG, ABS, ASA, TPU, PC, PA or nylon, PP, HIPS, PVA, PCTG or a common carbon-fibre blend. Anything else counts as PLA, with a note. It was within 10% of Bambu Studio's own number for six test parts at 15% infill and two walls. Supports, brims and purging are not included.
+
+`build`, `check` and `weight` give every body a `weight` with `solid_g` and `skin_g`; the estimate for any infill is `skin_g + infill / 100 * (solid_g - skin_g)`.
+
+## `cadkit parts [id] [--path DIR]`
+
+Lists the sizes of bought parts (boards, motors, fans, batteries, inserts, magnets), or shows one in full, with the drawing the numbers come from. In a model:
+
+```python
+from cadkit import part
+
+pi = part("raspberry-pi-5")
+pi.size                  # (85.0, 56.0, 1.6)
+pi.holes                 # hole centres, from the centre of the part
+pi.screw_hole            # 2.9: a hole that the part's M2.5 screws pass through
+pi.ports["USB-C power"]  # ("bottom", -31.3): the side, and the position along it from the centre
+pi.shape(clearance=0.3)  # a solid 0.3 mm larger all round, to subtract
+```
+
+See [parts.md](parts.md) for the file format and how to add one.
+
 ## `cadkit profiles`
 
 Lists the printer profiles. See [profiles.md](profiles.md).
 
 ## `cadkit info [path]`
 
-Prints the project name, printer profile, parameters (with their `unit`, `min`, `max`, `label` and `group`) and the project files. It reads files but never runs `model.py`. With `--json`:
+Prints the project name, printer profile, fit clearance, parameters (with their `unit`, `min`, `max`, `label` and `group`) and the project files. It reads files but never runs `model.py`. With `--json`:
 
 ```json
 {"ok": true, "root": "/path/demo", "name": "demo", "units": "mm",
  "profile": {"id": "generic-256", "name": "Generic 256", "vendor": "Generic", "build_volume_mm": [256, 256, 256], "plate_mm": [256, 256]},
+ "fit_clearance_mm": 0.2,
  "params": [{"name": "wall", "value": 2.2, "unit": "mm", "min": 1.2, "max": 5, "label": "Wall thickness", "group": "Case"}],
  "params_error": null,
  "files": ["AGENTS.md", "CLAUDE.md", "model.py", "params.toml", "project.toml"]}
@@ -152,11 +191,20 @@ $ cadkit set-profile bambu-p1s
 ✓ Printer: Bambu Lab P1S (256 x 256 x 256 mm)
 ```
 
+## `cadkit set-fit MM [--path DIR]`
+
+Stores the gap that parts which fit together need, on each side, usually found with the `fit-test` template. It writes `[fit] clearance_mm` in `project.toml`, and changes the parameter `fit_clearance` too if the model has one. The rest of both files stays as it was. From 0 to 2 mm; anything else exits with code 2 and writes nothing. `cadkit info` shows the value in use: the project's own, or the printer profile's `fit_clearance_mm`.
+
+```
+$ cadkit set-fit 0.25
+✓ Fit clearance: 0.25 mm on each side (and the parameter fit_clearance)
+```
+
 ## `cadkit serve`
 
 A long-lived worker for the desktop app. Importing build123d takes about 3 s, so the app starts this once and sends it requests, instead of paying that cost on every rebuild.
 
-- It reads one JSON request per line on stdin: `{"id": 1, "op": "build" | "check" | "export" | "info" | "set_params" | "set_profile" | "profiles" | "shutdown", "project": "<path>", ...}`. `set_params` takes `"values": {"name": value}`; `set_profile` takes `"profile": "<id>"`; `profiles` lists printer profiles (bundled, plus the project's own when `project` is given) and needs no project. Other fields are the same options as the matching command, e.g. `"quality"`, `"level"`, `"format"`, `"out"` or `"force"`.
+- It reads one JSON request per line on stdin: `{"id": 1, "op": "build" | "check" | "export" | "info" | "set_params" | "set_profile" | "set_fit" | "weight" | "parts" | "profiles" | "shutdown", "project": "<path>", ...}`. `set_params` takes `"values": {"name": value}`; `set_profile` takes `"profile": "<id>"`; `set_fit` takes `"clearance_mm"`; `weight` takes `"infill"` and `"price_per_kg"`; `profiles` lists printer profiles (bundled, plus the project's own when `project` is given) and needs no project. Other fields are the same options as the matching command, e.g. `"quality"`, `"level"`, `"format"`, `"out"` or `"force"`.
 - It writes one line per request on stdout: `{"id": 1, "result": {...}}`. The result is the same JSON the matching command prints with `--json`. If the request itself is malformed, it writes `{"id": 1, "error": "..."}` instead.
 - The first line it writes is `{"ready": true, "cadkit": "...", "build123d": "...", "startup_ms": ...}`.
 - It handles requests one at a time. Project modules are reloaded for every request, so edits to `model.py` and helper modules always take effect.

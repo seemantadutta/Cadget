@@ -1,0 +1,96 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[length]
+value = 70.0
+unit = "mm"
+min = 30
+max = 250
+label = "Outer length (X)"
+group = "Box"
+
+[width]
+value = 45.0
+unit = "mm"
+min = 25
+max = 250
+label = "Outer width (Y)"
+group = "Box"
+
+[height]
+value = 28.0
+unit = "mm"
+min = 14
+max = 200
+label = "Height without lid (Z)"
+group = "Box"
+
+[wall]
+value = 2.0
+unit = "mm"
+min = 1.6
+max = 5
+step = 0.1
+label = "Wall thickness"
+group = "Box"
+
+[floor]
+value = 1.6
+unit = "mm"
+min = 1.2
+max = 5
+step = 0.1
+label = "Floor thickness"
+group = "Box"
+
+[corner_radius]
+value = 4.0
+unit = "mm"
+min = 0.5
+max = 15
+label = "Corner radius"
+group = "Box"
+
+[lid_thickness]
+value = 2.0
+unit = "mm"
+min = 1.2
+max = 5
+step = 0.1
+label = "Lid thickness"
+group = "Lid"
+
+[lip_height]
+value = 6.0
+unit = "mm"
+min = 4
+max = 12
+step = 0.5
+label = "Lip height"
+group = "Lid"
+
+[lip_wall]
+value = 1.4
+unit = "mm"
+min = 1.2
+max = 3
+step = 0.1
+label = "Lip thickness"
+group = "Lid"
+
+[snap]
+value = 0.4
+unit = "mm"
+min = 0.2
+max = 0.8
+step = 0.05
+label = "How far the lid clicks into the wall"
+group = "Lid"
+
+[fit_clearance]
+value = 0.2
+unit = "mm"
+min = 0.05
+max = 0.8
+step = 0.05
+label = "Fit clearance, each side"
+group = "Lid"

@@ -1,0 +1,7 @@
+name = "18650 cell, unprotected flat top (Samsung INR18650-35E)"
+category = "Batteries"
+source = "https://cdn.shopify.com/s/files/1/0613/3327/4870/files/35eDatasheet.pdf"
+kind = "cylinder"
+diameter = 18.55
+length = 65.25
+notes = "Largest size. Cells with a button top or a protection circuit are longer, so measure yours."

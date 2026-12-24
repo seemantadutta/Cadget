@@ -7,6 +7,8 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ExportDialog, type ExportOutcome } from "./components/ExportDialog";
 import { NewProjectDialog } from "./components/NewProjectDialog";
 import { HistoryPane } from "./components/HistoryPane";
+import { partPrompt } from "./components/parts";
+import { PartsDialog } from "./components/PartsDialog";
 import { PreferencesDialog, type PrefsSection } from "./components/PreferencesDialog";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
@@ -21,7 +23,7 @@ import { measurementText, formatBox, type DisplayUnits } from "./viewer/units";
 import type { Measurement } from "./viewer/measure";
 import { pickedText, selectionFile, summarize, type Pick, type Topo } from "./viewer/topo";
 import type { ControlsMode } from "./viewer/Viewer";
-import { ViewerPane } from "./viewer/ViewerPane";
+import { ViewerPane, type ViewChanges } from "./viewer/ViewerPane";
 
 function useTheme(choice: ThemeChoice): "light" | "dark" {
   const query = window.matchMedia("(prefers-color-scheme: dark)");
@@ -67,6 +69,7 @@ export function App() {
   const startAgent = useRef<string | null>(null);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(settings.get("theme"));
   const [controls, setControls] = useState<ControlsMode>(settings.get("controls"));
+  const [, refreshEstimate] = useState(0); // the sidebar reads the infill and price from the settings
   const [units, setUnits] = useState<DisplayUnits>(settings.get("displayUnits"));
   /** Read-only document tabs: text files, or images (renders) as blob URLs. */
   const [openFiles, setOpenFiles] = useState<{ path: string; text?: string; image?: string }[]>([]);
@@ -74,6 +77,7 @@ export function App() {
   const [dialog, setDialog] = useState<
     | { kind: "prefs"; section: PrefsSection }
     | { kind: "about" }
+    | { kind: "parts" }
     | { kind: "new" }
     | { kind: "confirm"; title: string; body: string; label: string; action: () => void; offerDontAsk?: boolean }
     | { kind: "message"; title: string; body: string }
@@ -200,6 +204,7 @@ export function App() {
         else if (id === "toggle_history") toggleHistory();
         else if (id === "preferences") setDialog({ kind: "prefs", section: "printer" });
         else if (id === "about") setDialog({ kind: "about" });
+        else if (id === "parts") setDialog({ kind: "parts" });
         else if (id === "check_updates") setUpdateCheck((n) => n + 1);
       }),
     [backend, newProject, openFolder, close, openExport, historyGo, toggleHistory],
@@ -341,7 +346,7 @@ export function App() {
   const viewerBodiesRef = useRef(state.viewerBodies);
   viewerBodiesRef.current = state.viewerBodies;
   const onSelection = useCallback(
-    (picks: Pick[], measurement: Measurement | null, capture: () => string, exploded: boolean) => {
+    (picks: Pick[], measurement: Measurement | null, capture: () => string, shown: ViewChanges) => {
       if (!picks.length) {
         setSelection(null);
         pendingPaste.current = null;
@@ -353,10 +358,15 @@ export function App() {
       const summary = summarize(picks, topos, measurement);
       setSelection({ what: pickedText(picks, topos), measurement, pasted: false });
       pendingPaste.current = summary;
+      const notes = [
+        shown.exploded && "The user has pulled the bodies apart in the view.",
+        shown.cut && "The user has cut the model open in the view; hatched areas are cut surfaces.",
+        shown.overhangs && "Red surfaces in the view are overhangs that may need supports.",
+      ].filter(Boolean);
       const file = {
         ...selectionFile(picks, topos, measurement),
         screenshot: ".cad/selection.png",
-        ...(exploded ? { screenshot_note: "The user has pulled the bodies apart in the view. Coordinates and measurements here are as built." } : {}),
+        ...(notes.length ? { screenshot_note: [...notes, "Coordinates and measurements here are as built."].join(" ") } : {}),
       };
       void backend
         .writeSelection(JSON.stringify(file, null, 2), dataUrlBytes(capture()))
@@ -445,21 +455,26 @@ export function App() {
     }
   };
 
-  const sendProblem = (i: number) => {
-    const p = state.problems[i];
-    if (!p) return;
+  /** Put text in the prompt of the active terminal: the current tab, else the one last used. */
+  const addToPrompt = (text: string) => {
     const fromTab = tab.startsWith("term:") ? tab.slice(5) : null;
     const last = lastTerminal.current && terminals.some((t) => t.key === lastTerminal.current) ? lastTerminal.current : null;
     const key = fromTab ?? last ?? terminals[0]?.key;
     const paste = key ? pasteFns.current.get(key) : undefined;
     if (!key || !paste) {
-      log("error", "Open a terminal with your agent first, then send the problem again.");
+      log("error", "Open a terminal with your agent first, then try again.");
       return;
     }
-    const where = p.location && !/\((-?\d|\s)/.test(p.message) ? ` near (${p.location.map((v) => v.toFixed(1)).join(", ")})` : "";
-    paste(`[Cadget check, ${p.severity}] ${p.message}${where} `);
+    paste(text);
     setTab(`term:${key}`);
     setPanelOpen(true);
+  };
+
+  const sendProblem = (i: number) => {
+    const p = state.problems[i];
+    if (!p) return;
+    const where = p.location && !/\((-?\d|\s)/.test(p.message) ? ` near (${p.location.map((v) => v.toFixed(1)).join(", ")})` : "";
+    addToPrompt(`[Cadget check, ${p.severity}] ${p.message}${where} `);
   };
 
   const onExported = ({ result, warnings, folder }: ExportOutcome) => {
@@ -492,6 +507,7 @@ export function App() {
         bodyCount={bodies.length}
         errorCount={errorCount}
         checking={state.checking}
+        onParts={() => setDialog({ kind: "parts" })}
         onCheck={check}
         onExport={() => openExport()}
         onOpen={() => void openFolder()}
@@ -679,10 +695,23 @@ export function App() {
             settings.set("displayUnits", u);
           }}
           onPrinter={setPrinter}
+          onEstimate={() => refreshEstimate((n) => n + 1)}
           onClose={closeDialog}
         />
       )}
       {dialog?.kind === "about" && <AboutDialog engine={state.engine} onError={(e) => log("error", e)} onClose={closeDialog} />}
+      {dialog?.kind === "parts" && (
+        <PartsDialog
+          units={units}
+          cannotSend={!state.project ? "Open a project to use a part in it." : terminals.length ? null : "Open a terminal with your agent to add a part to its prompt."}
+          onSend={(p) => {
+            setDialog(null);
+            // After the dialog has given the focus back
+            setTimeout(() => addToPrompt(partPrompt(p)));
+          }}
+          onClose={closeDialog}
+        />
+      )}
       {dialog?.kind === "export" && state.project && (
         <ExportDialog
           projectRoot={state.project.root}

@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { settings } from "../settings";
 import type { Measurement } from "./measure";
+import { OVERHANG_DEG } from "./overhang";
+import { CUT_SIDES, type CutSide } from "./section";
 import { pickedText, type Pick, type Topo } from "./topo";
-import { measurementText, type DisplayUnits } from "./units";
+import { formatArea, measurementText, type DisplayUnits } from "./units";
 import { Viewer, type ControlsMode, type Projection, type ViewName, type ViewerBody, type ViewerTheme } from "./Viewer";
 
 interface Props {
@@ -14,8 +16,8 @@ interface Props {
   controlsMode: ControlsMode;
   units: DisplayUnits;
   overlay?: React.ReactNode;
-  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. `exploded`: that view shows the bodies pulled apart. */
-  onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string, exploded: boolean) => void;
+  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. `shown`: what that view does to the model. */
+  onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string, shown: ViewChanges) => void;
   /** Measure mode went on or off. While it is on, the selection is set aside. */
   onMeasuring?: (on: boolean) => void;
   /** Bumped by the parent to clear the selection. */
@@ -28,6 +30,13 @@ interface Props {
   onToggleMarkers?: () => void;
   /** Glide to this location whenever `n` changes (clicking a problem). */
   focus?: { location: [number, number, number]; body?: string; n: number } | null;
+}
+
+/** Ways the view can differ from the model as built. */
+export interface ViewChanges {
+  exploded: boolean;
+  cut: boolean;
+  overhangs: boolean;
 }
 
 function readTheme(): ViewerTheme {
@@ -61,6 +70,13 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   const measuring = measure !== null;
   /** Exploded view, 0 (as built) to 1. */
   const [exploded, setExploded] = useState(0);
+  /** Section view: how much is cut away (0 = off), and from which side. */
+  const [cut, setCut] = useState(0);
+  const [cutSide, setCutSide] = useState<CutSide>("front");
+  const [overhangs, setOverhangs] = useState(false);
+  /** Overhang area per body, while overhangs are shown. */
+  const [hanging, setHanging] = useState<Map<string, number> | null>(null);
+  const [loaded, setLoaded] = useState(0); // counts models the viewer has finished loading
   const canExplode = bodies.length > 1;
   const canExplodeRef = useRef(canExplode);
   canExplodeRef.current = canExplode;
@@ -82,7 +98,7 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   useEffect(() => {
     const v = new Viewer(host.current!, readTheme());
     viewer.current = v;
-    v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture(), v.isExploded);
+    v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture(), { exploded: v.isExploded, cut: v.isCut, overhangs: v.showsOverhangs });
     v.onMeasureChange = (picks, measurement) => {
       const topos = new Map<string, Topo>();
       for (const b of bodiesRef.current) if (b.topo) topos.set(b.name, b.topo);
@@ -96,7 +112,10 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   }, []);
 
   useEffect(() => {
-    viewer.current?.setBodies(bodies).catch((e) => console.error("Could not load model", e));
+    viewer.current
+      ?.setBodies(bodies)
+      .then(() => setLoaded((n) => n + 1))
+      .catch((e) => console.error("Could not load model", e));
   }, [bodies]);
 
   useEffect(() => {
@@ -116,6 +135,17 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
 
   useEffect(() => viewer.current?.setExploded(exploded), [exploded]);
 
+  useEffect(() => viewer.current?.setSection(cutSide, cut), [cutSide, cut]);
+
+  useEffect(() => viewer.current?.setOverhangs(overhangs), [overhangs]);
+
+  useEffect(() => setHanging(overhangs ? (viewer.current?.overhangAreas() ?? null) : null), [overhangs, loaded]);
+
+  const empty = !bodies.length;
+  useEffect(() => {
+    if (empty) setCut(0); // another project
+  }, [empty]);
+
   useEffect(() => {
     if (!canExplode) setExploded(0); // another project, or nothing left to pull apart
   }, [canExplode]);
@@ -131,7 +161,7 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
     settings.set("projection", p);
   };
 
-  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection, M toggles measuring, E the exploded view.
+  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection, M toggles measuring, E the exploded view, X the section, O overhangs.
   useEffect(() => {
     /** A dialog or a file is in front of the model, so a change there would go unnoticed. */
     const unseen = () => !!document.querySelector(".backdrop") || !!host.current?.closest(".hidden");
@@ -152,12 +182,20 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
       } else if (e.key === "e" || e.key === "E") {
         if (e.repeat || !canExplodeRef.current || unseen()) return;
         setExploded((x) => (x ? 0 : 1));
+      } else if (e.key === "x" || e.key === "X") {
+        if (e.repeat || !bodiesRef.current.length || unseen()) return;
+        setCut((x) => (x ? 0 : 0.5));
+      } else if (e.key === "o" || e.key === "O") {
+        if (e.repeat || unseen()) return;
+        setOverhangs((x) => !x);
       } else return;
       e.preventDefault();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const red = [...(hanging ?? [])].filter(([name, area]) => area > 0 && !hidden.has(name)).sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="viewer-pane">
@@ -194,6 +232,35 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
             <input type="range" className="param-slider" min={0} max={1} step={0.01} value={exploded} onChange={(e) => setExploded(Number(e.target.value))} />
           </label>
         )}
+        <span className="explode" title="Cut the model open to see walls and gaps inside (X). Only the view changes.">
+          <label htmlFor="section-amount">Section</label>
+          <select value={cutSide} onChange={(e) => setCutSide(e.target.value as CutSide)} aria-label="Side to cut away" disabled={empty}>
+            {CUT_SIDES.map(([side, label]) => (
+              <option key={side} value={side}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <input
+            id="section-amount"
+            type="range"
+            className="param-slider"
+            min={0}
+            max={0.99}
+            step={0.01}
+            value={cut}
+            disabled={empty}
+            onChange={(e) => setCut(Number(e.target.value))}
+          />
+        </span>
+        <button
+          className="btn toggle"
+          aria-pressed={overhangs}
+          onClick={() => setOverhangs(!overhangs)}
+          title={`Paint surfaces red that lean out more than ${OVERHANG_DEG}° and may need supports, with each body standing as it is modelled (O)`}
+        >
+          Overhangs
+        </button>
         {markerCount > 0 && (
           <button
             className="btn"
@@ -224,6 +291,31 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
                 settings.set("hintDismissed", true);
               }}
             >
+              ×
+            </button>
+          </div>
+        )}
+        {overhangs && hanging && [...hanging.keys()].some((name) => !hidden.has(name)) && (
+          <div className={hint ? "overhang-note low" : "overhang-note"} role="status">
+            {red.length ? (
+              <>
+                <span>
+                  <strong>May need supports:</strong>{" "}
+                  {red
+                    .slice(0, 4)
+                    .map(([name, area]) => `${name} ${formatArea(area, units)}`)
+                    .join(" · ")}
+                  {red.length > 4 && ` · ${red.length - 4} more`}
+                  <span className="muted"> · in red, for each body as it stands here</span>
+                </span>
+                <button className="btn small-btn" onClick={() => viewer.current?.setView("below")}>
+                  View from below
+                </button>
+              </>
+            ) : (
+              <span>No overhangs on the bodies shown, standing as they are here.</span>
+            )}
+            <button className="hint-close" aria-label="Hide overhangs" onClick={() => setOverhangs(false)}>
               ×
             </button>
           </div>

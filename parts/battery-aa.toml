@@ -1,0 +1,7 @@
+name = "AA battery (LR6)"
+category = "Batteries"
+source = "https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf"
+kind = "cylinder"
+diameter = 14.5
+length = 50.5
+notes = "Largest size the standard allows. The length includes the button."

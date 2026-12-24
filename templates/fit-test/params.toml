@@ -1,0 +1,36 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[peg_diameter]
+value = 10.0
+unit = "mm"
+min = 6
+max = 25
+step = 0.5
+label = "Peg diameter"
+group = "Test"
+
+[gap_step]
+value = 0.05
+unit = "mm"
+min = 0.02
+max = 0.2
+step = 0.01
+label = "Gap added by each dot, each side"
+group = "Test"
+
+[gap_count]
+value = 8
+min = 3
+max = 10
+step = 1
+label = "Number of holes"
+group = "Test"
+
+[thickness]
+value = 6.0
+unit = "mm"
+min = 4
+max = 15
+step = 0.5
+label = "Plate thickness"
+group = "Test"

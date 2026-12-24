@@ -1,0 +1,45 @@
+name = "Raspberry Pi 5"
+category = "Boards"
+source = "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf"
+kind = "board"
+size = [85.0, 56.0, 1.6]
+corner_radius = 3.0
+hole_diameter = 2.7
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
+screw = "M2.5"
+notes = "The USB and Ethernet sockets stand 3 mm past the right edge. Its Ethernet and USB sockets are not where the Pi 4 has them. The board's thickness and corner radius are not on the drawing."
+
+[[ports]]
+name = "USB-C power"
+side = "bottom"
+at = 11.2
+
+[[ports]]
+name = "Micro HDMI 0"
+side = "bottom"
+at = 25.8
+
+[[ports]]
+name = "Micro HDMI 1"
+side = "bottom"
+at = 39.2
+
+[[ports]]
+name = "Ethernet"
+side = "right"
+at = 10.2
+
+[[ports]]
+name = "USB A"
+side = "right"
+at = 29.1
+
+[[ports]]
+name = "USB B"
+side = "right"
+at = 47.0
+
+[[ports]]
+name = "Power button"
+side = "left"
+at = 18.4

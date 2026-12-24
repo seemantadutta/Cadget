@@ -1,0 +1,7 @@
+name = "40 mm fan"
+category = "Fans"
+source = "https://noctua.at/en/nf-a4x10-flx/specification"
+kind = "box"
+size = [40.0, 40.0, 10.0]
+holes = [[4.0, 4.0], [36.0, 4.0], [4.0, 36.0], [36.0, 36.0]]
+notes = "Holes are 32 mm apart. The rubber pads on this one make it up to 12 mm thick, and 40 mm fans also come 20 mm thick. The datasheet page gives no hole diameter; M3 screws are usual."

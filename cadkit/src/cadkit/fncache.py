@@ -60,6 +60,10 @@ def set_project(root: Path | None) -> None:
     _project_root = Path(root).resolve() if root else None
 
 
+def project_root() -> Path | None:
+    return _project_root
+
+
 def _root_for(func: Callable) -> Path:
     return _project_root or Path(func.__code__.co_filename).resolve().parent
 

@@ -24,11 +24,12 @@ cadkit = "cadkit.cli:main"
 [tool.hatch.build.targets.wheel]
 packages = ["src/cadkit"]
 
-# Printer profiles and project templates live at the repo root and are bundled into the wheel.
+# Printer profiles, project templates and the parts library live at the repo root and are bundled into the wheel.
 # In an editable/dev install, cadkit finds them in the repo instead (see cadkit/resources.py).
 [tool.hatch.build.targets.wheel.force-include]
 "../profiles" = "cadkit/_data/profiles"
 "../templates" = "cadkit/_data/templates"
+"../parts" = "cadkit/_data/parts"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

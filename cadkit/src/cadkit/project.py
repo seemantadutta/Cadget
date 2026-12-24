@@ -80,6 +80,12 @@ class Project:
     profile: Profile
     units: str = "mm"
     default_material: str | None = None
+    fit_mm: float | None = None
+
+    @property
+    def fit_clearance_mm(self) -> float | None:
+        """Gap to leave on each side between parts that fit together: the project's own, or the printer's usual one."""
+        return self.fit_mm if self.fit_mm is not None else self.profile.defaults.get("fit_clearance_mm")
 
     @property
     def model_path(self) -> Path:
@@ -106,17 +112,94 @@ def load_project(path: str | Path = ".") -> Project:
     units = cfg.get("units", "mm")
     if units != "mm":
         raise ProjectError(f"project.toml: units = {units!r} is not supported (only 'mm')")
+    fit = cfg.get("fit", {})
+    fit_mm = fit.get("clearance_mm") if isinstance(fit, dict) else None
+    if fit_mm is not None:
+        fit_mm = _fit_value(fit_mm)
     return Project(
         root=root,
         name=cfg.get("name", root.name),
         profile=load_profile(cfg.get("profile", DEFAULT_PROFILE), root),
         units=units,
         default_material=cfg.get("materials", {}).get("default"),
+        fit_mm=fit_mm,
     )
+
+
+MAX_FIT_MM = 2.0
+
+
+def _fit_value(raw: Any) -> float:
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        v = -1.0
+    if isinstance(raw, bool) or not 0 <= v <= MAX_FIT_MM:
+        raise ProjectError(f"The fit clearance must be a number from 0 to {MAX_FIT_MM:g} mm, got {raw!r}")
+    return round(v, 3)
 
 
 _TOP_PROFILE_RE = re.compile(r"""^(\s*profile\s*=\s*)("[^"]*"|'[^']*')(.*)$""")
 _TABLE_LINE_RE = re.compile(r"^\s*\[")
+_FIT_TABLE_RE = re.compile(r"^\s*\[\s*fit\s*\]\s*(#.*)?$")
+_FIT_LINE_RE = re.compile(r"""^(\s*clearance_mm\s*=\s*)([^#\s]+)(.*)$""")
+
+
+def set_fit(path: str | Path, clearance_mm: Any) -> dict[str, Any]:
+    """Store the gap a fit test found: `[fit] clearance_mm` in project.toml, and the parameter
+    `fit_clearance` if the model has one. The rest of both files is kept as it is.
+    """
+    from .params import load_params, set_params
+
+    root = Path(path).resolve()
+    if not (root / "model.py").is_file():
+        raise ProjectError(f"No model.py in {root}. Is this a cadkit project?")
+    value = _fit_value(clearance_mm)
+    has_param = "fit_clearance" in load_params(root / "params.toml")  # may refuse a broken file: do it first
+    cfg_path = root / "project.toml"
+    text = ""
+    if cfg_path.is_file():
+        with open(cfg_path, encoding="utf-8", newline="") as f:
+            text = f.read()
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines(keepends=True)
+    new_line = f"clearance_mm = {value:g}"
+    start = next((i for i, l in enumerate(lines) if _FIT_TABLE_RE.match(l.rstrip("\r\n"))), None)
+    if start is None:
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += eol
+        lines += [eol] if lines else []
+        lines += [f"[fit]{eol}", new_line + eol]
+    else:
+        if not lines[start].endswith("\n"):
+            lines[start] += eol
+        for i in range(start + 1, len(lines)):
+            body = lines[i].rstrip("\r\n")
+            if _TABLE_LINE_RE.match(body):
+                lines.insert(start + 1, new_line + eol)
+                break
+            m = _FIT_LINE_RE.match(body)
+            if m:
+                lines[i] = f"{m.group(1)}{value:g}{m.group(3)}{lines[i][len(body):]}"
+                break
+        else:
+            lines.insert(start + 1, new_line + eol)
+    _write_project(cfg_path, "".join(lines), lambda cfg: cfg.get("fit", {}).get("clearance_mm") == value, "the fit clearance")
+    warnings = set_params(root / "params.toml", {"fit_clearance": value})["warnings"] if has_param else []
+    return {"clearance_mm": value, "parameter": has_param, "warnings": warnings}
+
+
+def _write_project(cfg_path: Path, out: str, good: Any, what: str) -> None:
+    """Write project.toml only if it still parses and says what it should."""
+    try:
+        cfg = tomllib.loads(out)
+    except tomllib.TOMLDecodeError as e:
+        raise ProjectError(f"project.toml: could not update {what} ({e})") from None
+    if not good(cfg):
+        raise ProjectError(f"project.toml: could not update {what}")
+    tmp = cfg_path.with_name(cfg_path.name + ".tmp")  # write-then-rename so watchers never see half a file
+    tmp.write_text(out, encoding="utf-8", newline="")
+    os.replace(tmp, cfg_path)
 
 
 def set_profile(path: str | Path, profile_id: str) -> Profile:
@@ -150,14 +233,5 @@ def set_profile(path: str | Path, profile_id: str) -> Profile:
         if at > 0 and not lines[at - 1].endswith("\n"):
             lines[at - 1] += eol
         lines.insert(at, f'profile = "{prof.id}"{eol}')
-    out = "".join(lines)
-    try:
-        cfg = tomllib.loads(out)  # never write a file that no longer parses
-    except tomllib.TOMLDecodeError as e:
-        raise ProjectError(f"project.toml: could not update the profile ({e})") from None
-    if cfg.get("profile") != prof.id:
-        raise ProjectError("project.toml: could not update the profile")
-    tmp = cfg_path.with_name(cfg_path.name + ".tmp")  # write-then-rename so watchers never see half a file
-    tmp.write_text(out, encoding="utf-8", newline="")
-    os.replace(tmp, cfg_path)
+    _write_project(cfg_path, "".join(lines), lambda cfg: cfg.get("profile") == prof.id, "the profile")
     return prof

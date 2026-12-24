@@ -1,0 +1,71 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[module]
+value = 2.5
+unit = "mm"
+min = 1
+max = 5
+step = 0.25
+label = "Module (tooth size)"
+group = "Gears"
+
+[teeth_small]
+value = 12
+min = 12
+max = 60
+step = 1
+label = "Teeth on the small gear"
+group = "Gears"
+
+[teeth_large]
+value = 24
+min = 12
+max = 80
+step = 1
+label = "Teeth on the large gear"
+group = "Gears"
+
+[thickness]
+value = 6.0
+unit = "mm"
+min = 3
+max = 20
+step = 0.5
+label = "Gear thickness"
+group = "Gears"
+
+[backlash]
+value = 0.2
+unit = "mm"
+min = 0
+max = 1
+step = 0.05
+label = "Extra distance between the gears"
+group = "Gears"
+
+[post_diameter]
+value = 8.0
+unit = "mm"
+min = 5
+max = 20
+step = 0.5
+label = "Post diameter"
+group = "Base"
+
+[base_thickness]
+value = 3.0
+unit = "mm"
+min = 2
+max = 8
+step = 0.5
+label = "Base thickness"
+group = "Base"
+
+[fit_clearance]
+value = 0.2
+unit = "mm"
+min = 0.05
+max = 0.8
+step = 0.05
+label = "Fit clearance, each side"
+group = "Base"

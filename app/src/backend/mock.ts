@@ -15,10 +15,12 @@ import {
   type Slicer,
   type TerminalId,
   type Unsubscribe,
+  LibraryPart,
 } from "./types";
 import { WEBSITE } from "../config";
 import infoFixture from "./fixtures/enclosure/info.json";
 import manifest from "./fixtures/enclosure/manifest.json";
+import partsFixture from "./fixtures/parts.json";
 
 // GLBs and topology files produced by `cadkit build` on the enclosure template (see fixtures/README.md).
 const glbUrls = import.meta.glob(["./fixtures/enclosure/*.glb", "./fixtures/enclosure/*.topo.json"], {
@@ -134,6 +136,13 @@ export class MockBackend implements Backend {
       { id: "empty", description: "Nothing yet: an empty model for you or your agent to fill in." },
       { id: "enclosure", description: "Two-part case with a lid, heat-set insert bosses, a USB-C cutout and a light pipe." },
       { id: "blank", description: "A single parametric cube to start from." },
+      { id: "snap-box", description: "A box with a lid that snaps shut, no screws." },
+      { id: "wall-hook", description: "A hook with two countersunk screw holes." },
+      { id: "cable-clip", description: "Holds a cable to a wall or desk with one screw." },
+      { id: "drawer-divider", description: "Strips that slot into each other to split up a drawer." },
+      { id: "gear-pair", description: "Two meshing gears on a base plate, turned by hand." },
+      { id: "phone-stand", description: "A desk stand with room for the charging cable." },
+      { id: "fit-test", description: "Print this first: finds the gap your printer needs between parts that fit together." },
     ];
   }
 
@@ -238,6 +247,18 @@ export class MockBackend implements Backend {
 
   async listProfiles() {
     return PROFILES;
+  }
+
+  async listParts() {
+    return partsFixture as unknown as LibraryPart[];
+  }
+
+  async setFit(clearanceMm: number) {
+    const parameter = this.info.params.some((p) => p.name === "fit_clearance");
+    this.info = { ...this.info, fit_clearance_mm: clearanceMm };
+    if (parameter) await this.writeParams({ fit_clearance: clearanceMm });
+    else setTimeout(() => this.emitFileChanged(["project.toml"]), 350);
+    return { clearance_mm: clearanceMm, parameter };
   }
 
   async setProfile(id: string): Promise<PrinterProfile> {

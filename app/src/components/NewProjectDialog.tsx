@@ -96,7 +96,8 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
     setBusy(true);
     setError(null);
     try {
-      await onCreate({ parent, name: name.trim(), template, profile, description: description.trim() || undefined }, agent);
+      const fitClearance = settings.get("fitGaps")[profile];
+      await onCreate({ parent, name: name.trim(), template, profile, description: description.trim() || undefined, fitClearance }, agent);
       settings.set("projectsDir", parent);
       settings.set("lastPrinter", profile);
       settings.set("newProjectAgent", agent ?? "");
@@ -156,7 +157,7 @@ export function NewProjectDialog({ onCreate, onClose }: Props) {
             <label key={t.id} className={template === t.id ? "template selected" : "template"}>
               <input type="radio" name="template" checked={template === t.id} onChange={() => setTemplate(t.id)} />
               <span>
-                <strong>{t.id[0].toUpperCase() + t.id.slice(1)}</strong>
+                <strong>{t.id[0].toUpperCase() + t.id.slice(1).replace(/-/g, " ")}</strong>
                 {t.description && <span className="muted small"> · {t.description}</span>}
               </span>
             </label>

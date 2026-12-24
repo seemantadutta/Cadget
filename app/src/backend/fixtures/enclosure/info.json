@@ -249,5 +249,6 @@
     "model.py",
     "params.toml",
     "project.toml"
-  ]
+  ],
+  "fit_clearance_mm": 0.2
 }

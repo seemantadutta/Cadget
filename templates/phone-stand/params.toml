@@ -1,0 +1,68 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[width]
+value = 75.0
+unit = "mm"
+min = 40
+max = 160
+label = "Width"
+group = "Stand"
+
+[base_depth]
+value = 85.0
+unit = "mm"
+min = 60
+max = 160
+label = "Depth of the base"
+group = "Stand"
+
+[thickness]
+value = 5.0
+unit = "mm"
+min = 3
+max = 10
+step = 0.5
+label = "Thickness"
+group = "Stand"
+
+[back_height]
+value = 95.0
+unit = "mm"
+min = 50
+max = 180
+label = "Length of the back rest"
+group = "Phone"
+
+[angle]
+value = 70.0
+unit = "deg"
+min = 50
+max = 80
+step = 1
+label = "Angle of the back rest"
+group = "Phone"
+
+[phone_thickness]
+value = 13.0
+unit = "mm"
+min = 7
+max = 25
+step = 0.5
+label = "Phone thickness, with its case"
+group = "Phone"
+
+[lip_height]
+value = 12.0
+unit = "mm"
+min = 6
+max = 25
+label = "Height of the front lip"
+group = "Phone"
+
+[cable_slot]
+value = 14.0
+unit = "mm"
+min = 0
+max = 40
+label = "Cable slot width (0 = none)"
+group = "Phone"

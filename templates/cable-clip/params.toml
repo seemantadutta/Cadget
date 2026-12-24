@@ -1,0 +1,62 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[cable_diameter]
+value = 6.0
+unit = "mm"
+min = 3
+max = 25
+step = 0.5
+label = "Cable diameter"
+group = "Cable"
+
+[opening]
+value = 0.75
+min = 0.5
+max = 0.95
+step = 0.05
+label = "Opening, as a share of the cable"
+group = "Cable"
+
+[wall]
+value = 2.0
+unit = "mm"
+min = 1.6
+max = 5
+step = 0.1
+label = "Wall thickness"
+group = "Clip"
+
+[width]
+value = 12.0
+unit = "mm"
+min = 10
+max = 30
+label = "Width"
+group = "Clip"
+
+[base_thickness]
+value = 3.0
+unit = "mm"
+min = 2.4
+max = 8
+step = 0.1
+label = "Base thickness"
+group = "Clip"
+
+[screw_hole]
+value = 3.4
+unit = "mm"
+min = 2.5
+max = 6
+step = 0.1
+label = "Screw hole diameter (M3: 3.4)"
+group = "Screw"
+
+[screw_head]
+value = 6.5
+unit = "mm"
+min = 5
+max = 12
+step = 0.1
+label = "Screw head diameter"
+group = "Screw"

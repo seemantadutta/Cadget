@@ -10,6 +10,7 @@ interface Props {
   bodyCount: number;
   errorCount: number;
   checking: boolean;
+  onParts: () => void;
   onCheck: () => void;
   onExport: () => void;
   onOpen: () => void;
@@ -32,7 +33,7 @@ export function Logo({ size = 22 }: { size?: number }) {
   );
 }
 
-export function TopBar({ projectName, status, lastBuiltAt, bodyCount, errorCount, checking, onCheck, onExport, onOpen }: Props) {
+export function TopBar({ projectName, status, lastBuiltAt, bodyCount, errorCount, checking, onParts, onCheck, onExport, onOpen }: Props) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -68,6 +69,9 @@ export function TopBar({ projectName, status, lastBuiltAt, bodyCount, errorCount
           {pill.text}
         </div>
       )}
+      <button className="btn" onClick={onParts} title="Sizes of boards, motors, batteries, inserts and other bought parts">
+        Parts
+      </button>
       <button className="btn" onClick={onCheck} disabled={!projectName || checking} title="Full check: walls, small features, renders (Ctrl+Shift+C)">
         {checking ? "Checking…" : "Check"}
       </button>

@@ -1,0 +1,7 @@
+name = "CR2032 coin cell"
+category = "Batteries"
+source = "https://energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR2032_Datasheet_EN.pdf"
+kind = "cylinder"
+diameter = 20.0
+length = 3.2
+notes = "Largest size."

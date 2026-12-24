@@ -1,0 +1,51 @@
+# Edit values here or in the app's Parameters panel; the model rebuilds on save.
+
+[length]
+value = 180.0
+unit = "mm"
+min = 40
+max = 350
+label = "Length along the drawer (X)"
+group = "Drawer"
+
+[depth]
+value = 120.0
+unit = "mm"
+min = 40
+max = 350
+label = "Depth of the drawer (Y)"
+group = "Drawer"
+
+[height]
+value = 45.0
+unit = "mm"
+min = 15
+max = 150
+label = "Height"
+group = "Drawer"
+
+[cross_count]
+value = 2
+min = 1
+max = 6
+step = 1
+label = "Number of cross strips"
+group = "Strips"
+
+[thickness]
+value = 2.4
+unit = "mm"
+min = 1.2
+max = 6
+step = 0.1
+label = "Strip thickness"
+group = "Strips"
+
+[fit_clearance]
+value = 0.2
+unit = "mm"
+min = 0.05
+max = 0.8
+step = 0.05
+label = "Fit clearance, each side"
+group = "Strips"

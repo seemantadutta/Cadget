@@ -165,6 +165,7 @@ def _run_model(project: Project) -> dict[str, Body]:
 
 def body_info(name: str, body: Body, valid: bool) -> dict[str, Any]:
     from .cache import fingerprint
+    from .weight import body_weight
 
     bb = body.shape.bounding_box()
     return {
@@ -175,6 +176,7 @@ def body_info(name: str, body: Body, valid: bool) -> dict[str, Any]:
         "bbox": [round(bb.size.X, 3), round(bb.size.Y, 3), round(bb.size.Z, 3)],
         "bbox_min": [round(bb.min.X, 3), round(bb.min.Y, 3), round(bb.min.Z, 3)],
         "volume_mm3": round(body.shape.volume, 3),
+        "weight": body_weight(body),
         "valid": valid,
     }
 
@@ -234,7 +236,7 @@ def op_build(project: Project, bodies: dict[str, Body], req: dict[str, Any], res
 
 def op_check(project: Project, bodies: dict[str, Body], req: dict[str, Any], res: dict[str, Any]) -> None:
     from .cache import fingerprint, for_project
-    from .checks import cached_problems
+    from .checks import cached_problems, cached_value
 
     cache = for_project(project.cad_dir)
     problems = fast_checks(bodies, project.profile, cache) + param_warnings()
@@ -244,7 +246,7 @@ def op_check(project: Project, bodies: dict[str, Body], req: dict[str, Any], res
     if not bodies:
         res["notes"].append("No bodies yet: build(params) returned an empty dict.")
     if req.get("level") == "full":
-        from .fullcheck import check_settings, small_features, thin_walls, write_renders
+        from .fullcheck import check_settings, overhang, small_features, thin_walls, write_renders
 
         settings = check_settings(project)
         res["checks"] = settings
@@ -256,6 +258,9 @@ def op_check(project: Project, bodies: dict[str, Body], req: dict[str, Any], res
                 fp, wall, nozzle = fingerprint(body), settings["min_wall_mm"], settings["nozzle_mm"]
                 full += cached_problems(cache, "thin_walls", (name, fp, wall, nozzle), lambda: thin_walls(name, body, wall, nozzle))
                 full += cached_problems(cache, "small_features", (name, fp, nozzle), lambda: small_features(name, body, nozzle))
+                hangs = cached_value(cache, "overhang", (name, fp), lambda: overhang(body))
+                if hangs:
+                    res.setdefault("overhangs", []).append({"body": name, **hangs})
             except Exception as e:  # noqa: BLE001 - a failed measurement must not hide the other results
                 res["notes"].append(f"Could not measure walls of {name}: {type(e).__name__}: {e}")
         res["problems"] += [p.to_json() for p in full]
@@ -308,7 +313,24 @@ def op_export(project: Project, bodies: dict[str, Body], req: dict[str, Any], re
     res["files"] = [_rel(project, f) for f in files]
 
 
-OPS = {"build": op_build, "check": op_check, "export": op_export}
+def op_weight(project: Project, bodies: dict[str, Body], req: dict[str, Any], res: dict[str, Any]) -> None:
+    from .weight import DEFAULT_INFILL, printed_g
+
+    infill = DEFAULT_INFILL if req.get("infill") is None else float(req["infill"])
+    price = req.get("price_per_kg")
+    res["bodies"] = [body_info(n, b, valid=True) for n, b in bodies.items()]
+    for info in res["bodies"]:
+        del info["valid"]  # this op doesn't check the solids
+        info["printed_g"] = round(printed_g(info["weight"], infill), 1)
+        if not info["weight"]["material_known"]:
+            res["notes"].append(f"{info['name']}: no density for {info['material'] or 'a body without a material'}, counted as PLA")
+    total = sum(printed_g(i["weight"], infill) for i in res["bodies"])
+    res["weight"] = {"infill": infill, "total_g": round(total, 1)}
+    if price is not None:
+        res["weight"]["cost"] = round(total / 1000 * float(price), 2)
+
+
+OPS = {"build": op_build, "check": op_check, "export": op_export, "weight": op_weight}
 
 
 PROJECT_FILE_GLOBS = ("*.py", "*.toml", "*.md", "boards/**/*")
@@ -332,6 +354,7 @@ def project_info(project: Project) -> dict[str, Any]:
         "name": project.name,
         "units": project.units,
         "profile": prof.summary(),
+        "fit_clearance_mm": project.fit_clearance_mm,
         "params": params,
         "params_error": params_error,
         "files": files,
@@ -361,7 +384,8 @@ def execute(req: dict[str, Any]) -> dict[str, Any]:
         from .templates import TemplateError, create_project
 
         try:
-            path = create_project(Path(req["dir"]), req.get("template") or "enclosure", req.get("profile"), req.get("description"))
+            path = create_project(Path(req["dir"]), req.get("template") or "enclosure", req.get("profile"), req.get("description"),
+                                  req.get("fit_clearance_mm"))
             return {"ok": True, "op": "new", "exit_code": EXIT_OK, "errors": [], "path": str(path)}
         except (TemplateError, OSError) as e:
             return {"ok": False, "op": "new", "exit_code": EXIT_SCRIPT_ERROR, "errors": [str(e)]}
@@ -373,6 +397,21 @@ def execute(req: dict[str, Any]) -> dict[str, Any]:
             return {"ok": True, "op": "set_profile", "exit_code": EXIT_OK, "errors": [], "profile": prof.summary()}
         except ProjectError as e:
             return {"ok": False, "op": "set_profile", "exit_code": EXIT_SCRIPT_ERROR, "errors": [str(e)]}
+    if req["op"] == "set_fit":
+        from .project import set_fit
+
+        try:
+            return {"ok": True, "op": "set_fit", "exit_code": EXIT_OK, "errors": [], **set_fit(req["project"], req.get("clearance_mm"))}
+        except (ProjectError, ParamError) as e:
+            return {"ok": False, "op": "set_fit", "exit_code": EXIT_SCRIPT_ERROR, "errors": [str(e)]}
+    if req["op"] == "parts":
+        from .parts import PartError, list_parts
+
+        try:
+            parts = [p.to_json() for p in list_parts(Path(req["project"]) if req.get("project") else None)]
+            return {"ok": True, "op": "parts", "exit_code": EXIT_OK, "errors": [], "parts": parts}
+        except PartError as e:
+            return {"ok": False, "op": "parts", "exit_code": EXIT_SCRIPT_ERROR, "errors": [str(e)]}
     if req["op"] == "set_params":
         from .params import set_params
 

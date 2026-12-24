@@ -17,6 +17,12 @@
         0.0
       ],
       "volume_mm3": 20040.03,
+      "weight": {
+        "density_g_cm3": 1.27,
+        "material_known": true,
+        "solid_g": 25.451,
+        "skin_g": 20.255
+      },
       "valid": true,
       "glb": ".cad/out/case.glb",
       "topo": ".cad/out/case.topo.json"
@@ -36,6 +42,12 @@
         23.5
       ],
       "volume_mm3": 6760.003,
+      "weight": {
+        "density_g_cm3": 1.27,
+        "material_known": true,
+        "solid_g": 8.585,
+        "skin_g": 8.585
+      },
       "valid": true,
       "glb": ".cad/out/lid.glb",
       "topo": ".cad/out/lid.topo.json"
@@ -55,6 +67,12 @@
         25.0
       ],
       "volume_mm3": 40.841,
+      "weight": {
+        "density_g_cm3": 1.27,
+        "material_known": true,
+        "solid_g": 0.052,
+        "skin_g": 0.052
+      },
       "valid": true,
       "glb": ".cad/out/light_pipe.glb",
       "topo": ".cad/out/light_pipe.topo.json"

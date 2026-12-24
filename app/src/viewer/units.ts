@@ -23,6 +23,11 @@ export function formatBox(size: number[], units: DisplayUnits) {
   return size.map((v) => (units === "in" ? (v / 25.4).toFixed(3) : v.toFixed(1))).join(" × ") + ` ${units}`;
 }
 
+/** "320 mm²" or "0.5 in²" */
+export function formatArea(mm2: number, units: DisplayUnits) {
+  return units === "in" ? `${trim(mm2 / 645.16, 2)} in²` : `${Math.round(mm2)} mm²`;
+}
+
 /** The value alone, for the label in the 3D view. */
 export function measurementValue(m: Measurement, units: DisplayUnits): string {
   const len = (mm: number | undefined) => formatLength(mm ?? 0, units);

@@ -1,0 +1,6 @@
+name = "9 V battery (6LR61)"
+category = "Batteries"
+source = "https://data.energizer.com/pdfs/522.pdf"
+kind = "box"
+size = [26.5, 17.5, 48.5]
+notes = "Largest size. The height includes the snap terminals."

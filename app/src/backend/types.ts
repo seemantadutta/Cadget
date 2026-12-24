@@ -28,6 +28,27 @@ export interface PrinterProfile {
   plate_mm: [number, number];
 }
 
+/** A bought part from cadkit's parts library (`cadkit parts`). Lengths in mm; holes and connectors measured from its centre. */
+export interface LibraryPart {
+  id: string;
+  name: string;
+  category: string;
+  source: string;
+  kind: "board" | "box" | "motor" | "cylinder";
+  size: [number, number, number];
+  notes?: string;
+  corner_radius?: number;
+  diameter?: number;
+  bore?: number;
+  hole_diameter?: number;
+  holes?: [number, number][];
+  screw?: string;
+  /** A hole that the part's screws pass through freely. */
+  screw_hole?: number;
+  ports?: { name: string; side: "left" | "right" | "top" | "bottom"; at: number }[];
+  values?: Record<string, number>;
+}
+
 /** Ids the native menu sends (app/src-tauri/src/lib.rs, build_menu). */
 export type MenuId =
   | "new"
@@ -38,6 +59,7 @@ export type MenuId =
   | "redo"
   | "back_to_working"
   | "toggle_history"
+  | "parts"
   | "preferences"
   | "about"
   | "check_updates";
@@ -123,6 +145,8 @@ export interface NewProjectOptions {
   profile: string;
   /** What the design is for. Added to CLAUDE.md, AGENTS.md and GEMINI.md as a "Design brief". */
   description?: string;
+  /** Gap per side that a fit test found for this printer, in mm. */
+  fitClearance?: number;
 }
 
 /** Output of `cadkit info --json`. */
@@ -134,6 +158,8 @@ export interface ProjectInfo {
   params: ParamSpec[];
   params_error: string | null;
   files: string[];
+  /** Gap per side between parts that fit together: the project's own, or the printer's usual one. */
+  fit_clearance_mm?: number | null;
 }
 
 /** First line of `cadkit serve`: versions of the running engine. */
@@ -160,6 +186,8 @@ export interface BodyInfo {
   bbox: [number, number, number];
   bbox_min: [number, number, number];
   volume_mm3: number;
+  /** Filament for the printed body: its solid skin, and all of it solid. The infill decides where between (see components/weight.ts). */
+  weight?: { density_g_cm3: number; material_known: boolean; solid_g: number; skin_g: number };
   valid: boolean;
   glb?: string;
   /** Face and edge descriptions for point-and-fix (cadkit/topology.py). */
@@ -278,8 +306,12 @@ export interface Backend {
   writeParams(values: Record<string, ParamValue>, previous?: Record<string, ParamValue>): Promise<SetParamsResult>;
   /** Bundled printer profiles plus the open project's own `profiles/` folder. */
   listProfiles(): Promise<PrinterProfile[]>;
+  /** The parts library, with the open project's own parts. Works without a project too. */
+  listParts(): Promise<LibraryPart[]>;
   /** Sets the open project's printer (`profile` in project.toml). The watcher then refreshes and rebuilds. */
   setProfile(id: string): Promise<PrinterProfile>;
+  /** Store the gap a fit test found (`cadkit set-fit`): in project.toml, and in the parameter `fit_clearance` if there is one. */
+  setFit(clearanceMm: number): Promise<{ clearance_mm: number; parameter: boolean }>;
   /** Native menu clicks. Backends without a native menu never call `cb`. */
   onMenu(cb: (id: MenuId) => void): Unsubscribe;
   /** Cadget's own version. */

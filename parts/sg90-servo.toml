@@ -1,0 +1,6 @@
+name = "SG90 micro servo"
+category = "Motors"
+source = "https://www.brain.rcast.u-tokyo.ac.jp/aad/wp-content/uploads/2024/12/SG90_a.pdf"
+kind = "box"
+size = [22.2, 11.8, 31.0]
+notes = "Approximate, and copies differ by up to 1 mm: measure yours. The height includes the output shaft. The mounting ears stand past the body and are not in this size."

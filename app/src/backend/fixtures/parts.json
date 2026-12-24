@@ -1,0 +1,650 @@
+[
+ {
+  "id": "battery-18650",
+  "name": "18650 cell, unprotected flat top (Samsung INR18650-35E)",
+  "category": "Batteries",
+  "source": "https://cdn.shopify.com/s/files/1/0613/3327/4870/files/35eDatasheet.pdf",
+  "kind": "cylinder",
+  "size": [
+   18.55,
+   18.55,
+   65.25
+  ],
+  "notes": "Largest size. Cells with a button top or a protection circuit are longer, so measure yours.",
+  "diameter": 18.55
+ },
+ {
+  "id": "battery-9v",
+  "name": "9 V battery (6LR61)",
+  "category": "Batteries",
+  "source": "https://data.energizer.com/pdfs/522.pdf",
+  "kind": "box",
+  "size": [
+   26.5,
+   17.5,
+   48.5
+  ],
+  "notes": "Largest size. The height includes the snap terminals."
+ },
+ {
+  "id": "battery-aa",
+  "name": "AA battery (LR6)",
+  "category": "Batteries",
+  "source": "https://courses.egr.uh.edu/ECE/ECE2100/Archive/Spring%202024%20Honors/E91.pdf",
+  "kind": "cylinder",
+  "size": [
+   14.5,
+   14.5,
+   50.5
+  ],
+  "notes": "Largest size the standard allows. The length includes the button.",
+  "diameter": 14.5
+ },
+ {
+  "id": "battery-aaa",
+  "name": "AAA battery (LR03)",
+  "category": "Batteries",
+  "source": "https://data.energizer.com/pdfs/EN92EU0126.pdf",
+  "kind": "cylinder",
+  "size": [
+   10.5,
+   10.5,
+   44.5
+  ],
+  "notes": "Largest size the standard allows. The length includes the button.",
+  "diameter": 10.5
+ },
+ {
+  "id": "battery-cr2032",
+  "name": "CR2032 coin cell",
+  "category": "Batteries",
+  "source": "https://energy.panasonic.com/dam/master/pdf/en/datasheet/lithium/CR2032_Datasheet_EN.pdf",
+  "kind": "cylinder",
+  "size": [
+   20.0,
+   20.0,
+   3.2
+  ],
+  "notes": "Largest size.",
+  "diameter": 20.0
+ },
+ {
+  "id": "bearing-608",
+  "name": "608 ball bearing (skate bearing)",
+  "category": "Bearings",
+  "source": "https://docs.rs-online.com/77ae/A700000014498677.pdf",
+  "kind": "cylinder",
+  "size": [
+   22.0,
+   22.0,
+   7.0
+  ],
+  "notes": "For other sizes and detailed models use bd_warehouse.bearing.",
+  "diameter": 22.0,
+  "bore": 8.0
+ },
+ {
+  "id": "arduino-nano",
+  "name": "Arduino Nano",
+  "category": "Boards",
+  "source": "https://docs.arduino.cc/resources/datasheets/A000005-datasheet.pdf",
+  "kind": "board",
+  "size": [
+   43.2,
+   18.0,
+   1.6
+  ],
+  "notes": "18.6 mm high with its pins and header. The USB socket is on the right edge and stands past it.",
+  "hole_diameter": 1.8,
+  "holes": [
+   [
+    -20.32,
+    -7.62
+   ],
+   [
+    20.32,
+    -7.62
+   ],
+   [
+    -20.32,
+    7.62
+   ],
+   [
+    20.32,
+    7.62
+   ]
+  ],
+  "screw": "M1.6",
+  "screw_hole": 1.8
+ },
+ {
+  "id": "arduino-uno-r3",
+  "name": "Arduino Uno R3",
+  "category": "Boards",
+  "source": "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf",
+  "kind": "board",
+  "size": [
+   68.58,
+   53.34,
+   1.6
+  ],
+  "notes": "The four holes are not a rectangle. The datasheet gives no number for the outer size or the X position of the bottom left hole (13.97); they match its drawing to scale. The USB and power sockets stand past the left edge. The outline here is a rectangle; the real right edge is stepped.",
+  "hole_diameter": 3.2,
+  "holes": [
+   [
+    -20.32,
+    -24.13
+   ],
+   [
+    -19.05,
+    24.13
+   ],
+   [
+    31.75,
+    8.89
+   ],
+   [
+    31.75,
+    -19.05
+   ]
+  ],
+  "screw": "M3",
+  "screw_hole": 3.4
+ },
+ {
+  "id": "esp32-devkitc-v4",
+  "name": "ESP32-DevKitC V4",
+  "category": "Boards",
+  "source": "https://dl.espressif.com/dl/schematics/esp32_devkitc_v4_pcb_layout.pdf",
+  "kind": "board",
+  "size": [
+   27.9,
+   48.2,
+   1.6
+  ],
+  "notes": "No mounting holes: hold it by its edges or its pins. The module's antenna can stand past the top edge. Copies from other makers are often a different width, so measure yours. The board's thickness is not on the drawing.",
+  "ports": [
+   {
+    "name": "Micro USB",
+    "side": "bottom",
+    "at": 0.0
+   }
+  ]
+ },
+ {
+  "id": "raspberry-pi-4",
+  "name": "Raspberry Pi 4 Model B",
+  "category": "Boards",
+  "source": "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf",
+  "kind": "board",
+  "size": [
+   85.0,
+   56.0,
+   1.6
+  ],
+  "notes": "The USB and Ethernet sockets stand past the right edge. The tallest ones (USB) are 16 mm above the board. The board's thickness is not on the drawing.",
+  "corner_radius": 3.0,
+  "hole_diameter": 2.7,
+  "holes": [
+   [
+    -39.0,
+    -24.5
+   ],
+   [
+    19.0,
+    -24.5
+   ],
+   [
+    -39.0,
+    24.5
+   ],
+   [
+    19.0,
+    24.5
+   ]
+  ],
+  "screw": "M2.5",
+  "ports": [
+   {
+    "name": "USB-C power",
+    "side": "bottom",
+    "at": -31.3
+   },
+   {
+    "name": "Micro HDMI 0",
+    "side": "bottom",
+    "at": -16.5
+   },
+   {
+    "name": "Micro HDMI 1",
+    "side": "bottom",
+    "at": -3.0
+   },
+   {
+    "name": "Audio and video jack",
+    "side": "bottom",
+    "at": 11.5
+   },
+   {
+    "name": "USB 2",
+    "side": "right",
+    "at": -19.0
+   },
+   {
+    "name": "USB 3",
+    "side": "right",
+    "at": -1.0
+   },
+   {
+    "name": "Ethernet",
+    "side": "right",
+    "at": 17.75
+   }
+  ],
+  "screw_hole": 2.9
+ },
+ {
+  "id": "raspberry-pi-5",
+  "name": "Raspberry Pi 5",
+  "category": "Boards",
+  "source": "https://datasheets.raspberrypi.com/rpi5/raspberry-pi-5-mechanical-drawing.pdf",
+  "kind": "board",
+  "size": [
+   85.0,
+   56.0,
+   1.6
+  ],
+  "notes": "The USB and Ethernet sockets stand 3 mm past the right edge. Its Ethernet and USB sockets are not where the Pi 4 has them. The board's thickness and corner radius are not on the drawing.",
+  "corner_radius": 3.0,
+  "hole_diameter": 2.7,
+  "holes": [
+   [
+    -39.0,
+    -24.5
+   ],
+   [
+    19.0,
+    -24.5
+   ],
+   [
+    -39.0,
+    24.5
+   ],
+   [
+    19.0,
+    24.5
+   ]
+  ],
+  "screw": "M2.5",
+  "ports": [
+   {
+    "name": "USB-C power",
+    "side": "bottom",
+    "at": -31.3
+   },
+   {
+    "name": "Micro HDMI 0",
+    "side": "bottom",
+    "at": -16.7
+   },
+   {
+    "name": "Micro HDMI 1",
+    "side": "bottom",
+    "at": -3.3
+   },
+   {
+    "name": "Ethernet",
+    "side": "right",
+    "at": -17.8
+   },
+   {
+    "name": "USB A",
+    "side": "right",
+    "at": 1.1
+   },
+   {
+    "name": "USB B",
+    "side": "right",
+    "at": 19.0
+   },
+   {
+    "name": "Power button",
+    "side": "left",
+    "at": -9.6
+   }
+  ],
+  "screw_hole": 2.9
+ },
+ {
+  "id": "raspberry-pi-pico",
+  "name": "Raspberry Pi Pico",
+  "category": "Boards",
+  "source": "https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf",
+  "kind": "board",
+  "size": [
+   21.0,
+   51.0,
+   1.0
+  ],
+  "notes": "The micro USB socket is 8 mm wide and stands 1.3 mm past the top edge.",
+  "hole_diameter": 2.1,
+  "holes": [
+   [
+    -5.7,
+    -23.5
+   ],
+   [
+    5.7,
+    -23.5
+   ],
+   [
+    -5.7,
+    23.5
+   ],
+   [
+    5.7,
+    23.5
+   ]
+  ],
+  "screw": "M2",
+  "ports": [
+   {
+    "name": "Micro USB",
+    "side": "top",
+    "at": 0.0
+   }
+  ],
+  "screw_hole": 2.4
+ },
+ {
+  "id": "raspberry-pi-zero-2-w",
+  "name": "Raspberry Pi Zero 2 W",
+  "category": "Boards",
+  "source": "https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-mechanical-drawing.pdf",
+  "kind": "board",
+  "size": [
+   65.0,
+   30.0,
+   1.6
+  ],
+  "notes": "The hole diameter and corner radius are scaled from the drawing, which gives no number for them. The board's thickness is not on the drawing.",
+  "corner_radius": 3.5,
+  "hole_diameter": 2.7,
+  "holes": [
+   [
+    -29.0,
+    -11.5
+   ],
+   [
+    29.0,
+    -11.5
+   ],
+   [
+    -29.0,
+    11.5
+   ],
+   [
+    29.0,
+    11.5
+   ]
+  ],
+  "screw": "M2.5",
+  "ports": [
+   {
+    "name": "Mini HDMI",
+    "side": "bottom",
+    "at": -20.1
+   },
+   {
+    "name": "Micro USB data",
+    "side": "bottom",
+    "at": 8.9
+   },
+   {
+    "name": "Micro USB power",
+    "side": "bottom",
+    "at": 21.5
+   }
+  ],
+  "screw_hole": 2.9
+ },
+ {
+  "id": "fan-120mm",
+  "name": "120 mm fan",
+  "category": "Fans",
+  "source": "https://www.quietpc.com/nf-a12x25-g2",
+  "kind": "box",
+  "size": [
+   120.0,
+   120.0,
+   25.0
+  ],
+  "notes": "Holes are 105 mm apart. The page gives no hole diameter; M4 screws are usual.",
+  "holes": [
+   [
+    -52.5,
+    -52.5
+   ],
+   [
+    52.5,
+    -52.5
+   ],
+   [
+    -52.5,
+    52.5
+   ],
+   [
+    52.5,
+    52.5
+   ]
+  ]
+ },
+ {
+  "id": "fan-40mm",
+  "name": "40 mm fan",
+  "category": "Fans",
+  "source": "https://noctua.at/en/nf-a4x10-flx/specification",
+  "kind": "box",
+  "size": [
+   40.0,
+   40.0,
+   10.0
+  ],
+  "notes": "Holes are 32 mm apart. The rubber pads on this one make it up to 12 mm thick, and 40 mm fans also come 20 mm thick. The datasheet page gives no hole diameter; M3 screws are usual.",
+  "holes": [
+   [
+    -16.0,
+    -16.0
+   ],
+   [
+    16.0,
+    -16.0
+   ],
+   [
+    -16.0,
+    16.0
+   ],
+   [
+    16.0,
+    16.0
+   ]
+  ]
+ },
+ {
+  "id": "fan-80mm",
+  "name": "80 mm fan",
+  "category": "Fans",
+  "source": "https://noctua.at/en/nf-a8-pwm/specification",
+  "kind": "box",
+  "size": [
+   80.0,
+   80.0,
+   25.0
+  ],
+  "notes": "Holes are 71.5 mm apart. The datasheet page gives no hole diameter; M4 screws are usual.",
+  "holes": [
+   [
+    -35.75,
+    -35.75
+   ],
+   [
+    35.75,
+    -35.75
+   ],
+   [
+    -35.75,
+    35.75
+   ],
+   [
+    35.75,
+    35.75
+   ]
+  ]
+ },
+ {
+  "id": "insert-m2",
+  "name": "Heat-set insert M2 x 3",
+  "category": "Inserts",
+  "source": "https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints",
+  "kind": "cylinder",
+  "size": [
+   3.6,
+   3.6,
+   3.0
+  ],
+  "notes": "Make the hole hole_diameter wide and hole_depth deep. Holes print small, so test one first. Inserts from other makers can need another hole: check yours.",
+  "diameter": 3.6,
+  "screw": "M2",
+  "values": {
+   "hole_diameter": 3.2,
+   "hole_depth": 4.0
+  },
+  "screw_hole": 2.4
+ },
+ {
+  "id": "insert-m3",
+  "name": "Heat-set insert M3 x 5.7",
+  "category": "Inserts",
+  "source": "https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints",
+  "kind": "cylinder",
+  "size": [
+   4.6,
+   4.6,
+   5.7
+  ],
+  "notes": "Make the hole hole_diameter wide and hole_depth deep. Holes print small, so test one first. Inserts from other makers can need another hole: check yours.",
+  "diameter": 4.6,
+  "screw": "M3",
+  "values": {
+   "hole_diameter": 4.0,
+   "hole_depth": 6.7
+  },
+  "screw_hole": 3.4
+ },
+ {
+  "id": "insert-m4",
+  "name": "Heat-set insert M4 x 8.1",
+  "category": "Inserts",
+  "source": "https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints",
+  "kind": "cylinder",
+  "size": [
+   6.3,
+   6.3,
+   8.1
+  ],
+  "notes": "Make the hole hole_diameter wide and hole_depth deep. Holes print small, so test one first. Inserts from other makers can need another hole: check yours.",
+  "diameter": 6.3,
+  "screw": "M4",
+  "values": {
+   "hole_diameter": 5.7,
+   "hole_depth": 9.1
+  },
+  "screw_hole": 4.5
+ },
+ {
+  "id": "insert-m5",
+  "name": "Heat-set insert M5 x 9.5",
+  "category": "Inserts",
+  "source": "https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints",
+  "kind": "cylinder",
+  "size": [
+   7.1,
+   7.1,
+   9.5
+  ],
+  "notes": "Make the hole hole_diameter wide and hole_depth deep. Holes print small, so test one first. Inserts from other makers can need another hole: check yours.",
+  "diameter": 7.1,
+  "screw": "M5",
+  "values": {
+   "hole_diameter": 6.5,
+   "hole_depth": 10.5
+  },
+  "screw_hole": 5.5
+ },
+ {
+  "id": "magnet-6x3",
+  "name": "Disc magnet 6 x 3 mm",
+  "category": "Magnets",
+  "source": "https://www.supermagnete.de/eng/disc-magnets-neodymium/disc-magnet-6mm-3mm_S-06-03-N",
+  "kind": "cylinder",
+  "size": [
+   6.0,
+   6.0,
+   3.0
+  ],
+  "notes": "Made to +/- 0.1 mm. Check which way round it goes before you glue it.",
+  "diameter": 6.0
+ },
+ {
+  "id": "nema-17",
+  "name": "NEMA 17 stepper motor, 40 mm (17HS4401)",
+  "category": "Motors",
+  "source": "https://media.distrelec.com/Web/Downloads/_t/ds/17H2A_eng_tds.pdf",
+  "kind": "motor",
+  "size": [
+   42.3,
+   42.3,
+   40.0
+  ],
+  "notes": "The holes are M3 threads, at least 4.5 mm deep. Bodies of 28, 34, 40 and 48 mm share this front face.",
+  "holes": [
+   [
+    -15.5,
+    -15.5
+   ],
+   [
+    15.5,
+    -15.5
+   ],
+   [
+    -15.5,
+    15.5
+   ],
+   [
+    15.5,
+    15.5
+   ]
+  ],
+  "screw": "M3",
+  "values": {
+   "pilot_diameter": 22.0,
+   "pilot_height": 2.0,
+   "shaft_diameter": 5.0,
+   "shaft_length": 24.0
+  },
+  "screw_hole": 3.4
+ },
+ {
+  "id": "sg90-servo",
+  "name": "SG90 micro servo",
+  "category": "Motors",
+  "source": "https://www.brain.rcast.u-tokyo.ac.jp/aad/wp-content/uploads/2024/12/SG90_a.pdf",
+  "kind": "box",
+  "size": [
+   22.2,
+   11.8,
+   31.0
+  ],
+  "notes": "Approximate, and copies differ by up to 1 mm: measure yours. The height includes the output shaft. The mounting ears stand past the body and are not in this size."
+ }
+]

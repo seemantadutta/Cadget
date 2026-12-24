@@ -94,7 +94,7 @@ export function App() {
   // Problems: the one shown in the view, and the viewer's glide target.
   const [activeProblem, setActiveProblem] = useState<number | null>(null);
   const [markersHidden, setMarkersHidden] = useState(false);
-  const [focus, setFocus] = useState<{ location: [number, number, number]; n: number } | null>(null);
+  const [focus, setFocus] = useState<{ location: [number, number, number]; body?: string; n: number } | null>(null);
   const lastTerminal = useRef<string | null>(null);
   const [toast, setToast] = useState<{ kind: "ok" | "warn"; title: string; files: string[]; folder: string; warnings: number } | null>(
     null,
@@ -341,7 +341,7 @@ export function App() {
   const viewerBodiesRef = useRef(state.viewerBodies);
   viewerBodiesRef.current = state.viewerBodies;
   const onSelection = useCallback(
-    (picks: Pick[], measurement: Measurement | null, capture: () => string) => {
+    (picks: Pick[], measurement: Measurement | null, capture: () => string, exploded: boolean) => {
       if (!picks.length) {
         setSelection(null);
         pendingPaste.current = null;
@@ -353,7 +353,11 @@ export function App() {
       const summary = summarize(picks, topos, measurement);
       setSelection({ what: pickedText(picks, topos), measurement, pasted: false });
       pendingPaste.current = summary;
-      const file = { ...selectionFile(picks, topos, measurement), screenshot: ".cad/selection.png" };
+      const file = {
+        ...selectionFile(picks, topos, measurement),
+        screenshot: ".cad/selection.png",
+        ...(exploded ? { screenshot_note: "The user has pulled the bodies apart in the view. Coordinates and measurements here are as built." } : {}),
+      };
       void backend
         .writeSelection(JSON.stringify(file, null, 2), dataUrlBytes(capture()))
         .catch((e) => log("error", `Could not save the selection: ${String(e)}`));
@@ -421,7 +425,7 @@ export function App() {
   const allMarkers = useMemo(
     () =>
       state.problems.flatMap((p, i) =>
-        p.location && !hidden.has(p.body ?? "") ? [{ location: p.location, severity: p.severity, active: i === activeProblem }] : [],
+        p.location && !hidden.has(p.body ?? "") ? [{ location: p.location, body: p.body ?? undefined, severity: p.severity, active: i === activeProblem }] : [],
       ),
     [state.problems, activeProblem, hidden],
   );
@@ -437,7 +441,7 @@ export function App() {
     setActiveProblem(i);
     if (p?.location) {
       setActiveFile(null); // back to the model
-      setFocus((f) => ({ location: p.location!, n: (f?.n ?? 0) + 1 }));
+      setFocus((f) => ({ location: p.location!, body: p.body ?? undefined, n: (f?.n ?? 0) + 1 }));
     }
   };
 

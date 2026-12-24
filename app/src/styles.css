@@ -539,6 +539,18 @@ pre,
   background: var(--panel);
 }
 
+.explode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+  font-size: 13px;
+}
+
+.explode .param-slider {
+  width: 110px;
+}
+
 .viewport {
   position: relative;
   flex: 1 1 auto;

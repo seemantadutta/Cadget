@@ -14,20 +14,20 @@ interface Props {
   controlsMode: ControlsMode;
   units: DisplayUnits;
   overlay?: React.ReactNode;
-  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. */
-  onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string) => void;
+  /** Point-and-fix: the selection changed. `capture` renders the view (with highlights, labels in mm) as a PNG data URL. `exploded`: that view shows the bodies pulled apart. */
+  onSelection?: (picks: Pick[], measurement: Measurement | null, capture: () => string, exploded: boolean) => void;
   /** Measure mode went on or off. While it is on, the selection is set aside. */
   onMeasuring?: (on: boolean) => void;
   /** Bumped by the parent to clear the selection. */
   clearSignal?: number;
   /** Problem markers. */
-  markers?: { location: [number, number, number]; severity: "error" | "warning"; active: boolean }[];
+  markers?: { location: [number, number, number]; body?: string; severity: "error" | "warning"; active: boolean }[];
   /** How many there are, including hidden ones. */
   markerCount?: number;
   /** Hide the markers, or show them all again if none are showing. */
   onToggleMarkers?: () => void;
   /** Glide to this location whenever `n` changes (clicking a problem). */
-  focus?: { location: [number, number, number]; n: number } | null;
+  focus?: { location: [number, number, number]; body?: string; n: number } | null;
 }
 
 function readTheme(): ViewerTheme {
@@ -59,6 +59,11 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   /** What measure mode has picked, as text. Null when it is off. */
   const [measure, setMeasure] = useState<{ what: string; count: number; measurement: Measurement | null } | null>(null);
   const measuring = measure !== null;
+  /** Exploded view, 0 (as built) to 1. */
+  const [exploded, setExploded] = useState(0);
+  const canExplode = bodies.length > 1;
+  const canExplodeRef = useRef(canExplode);
+  canExplodeRef.current = canExplode;
   const bodiesRef = useRef(bodies);
   bodiesRef.current = bodies;
   const selectionCb = useRef(onSelection);
@@ -71,13 +76,13 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   useEffect(() => viewer.current?.setMarkers(markers ?? []), [markers]);
 
   useEffect(() => {
-    if (focus) viewer.current?.focusOn(focus.location);
+    if (focus) viewer.current?.focusOn(focus.location, focus.body);
   }, [focus]);
 
   useEffect(() => {
     const v = new Viewer(host.current!, readTheme());
     viewer.current = v;
-    v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture());
+    v.onSelectionChange = (picks, measurement) => selectionCb.current?.(picks, measurement, () => v.capture(), v.isExploded);
     v.onMeasureChange = (picks, measurement) => {
       const topos = new Map<string, Topo>();
       for (const b of bodiesRef.current) if (b.topo) topos.set(b.name, b.topo);
@@ -109,6 +114,12 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
 
   useEffect(() => viewer.current?.setUnits(units), [units]);
 
+  useEffect(() => viewer.current?.setExploded(exploded), [exploded]);
+
+  useEffect(() => {
+    if (!canExplode) setExploded(0); // another project, or nothing left to pull apart
+  }, [canExplode]);
+
   useEffect(() => {
     onMeasuring?.(measuring);
     return () => onMeasuring?.(false);
@@ -120,11 +131,13 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
     settings.set("projection", p);
   };
 
-  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection, M toggles measuring.
+  // Keyboard: 0/7/1/3 views (numpad-style), F fit, P toggles projection, M toggles measuring, E the exploded view.
   useEffect(() => {
+    /** A dialog or a file is in front of the model, so a change there would go unnoticed. */
+    const unseen = () => !!document.querySelector(".backdrop") || !!host.current?.closest(".hidden");
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input, textarea, [contenteditable]")) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || t.closest("input:not([type=range]), textarea, [contenteditable]")) return;
       const view = VIEWS.find(([, , key]) => key === e.key);
       if (e.key === "Escape") {
         if (viewer.current?.measuring) viewer.current.setMeasuring(false);
@@ -134,9 +147,11 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
       else if (e.key === "f" || e.key === "F") viewer.current?.fit();
       else if (e.key === "p" || e.key === "P") chooseProjection(viewer.current?.projection === "perspective" ? "orthographic" : "perspective");
       else if (e.key === "m" || e.key === "M") {
-        // Not while the key is held down, or where the mode would change unseen
-        if (e.repeat || document.querySelector(".backdrop") || host.current?.closest(".hidden")) return;
+        if (e.repeat || unseen()) return;
         viewer.current?.setMeasuring(!viewer.current.measuring);
+      } else if (e.key === "e" || e.key === "E") {
+        if (e.repeat || !canExplodeRef.current || unseen()) return;
+        setExploded((x) => (x ? 0 : 1));
       } else return;
       e.preventDefault();
     };
@@ -173,6 +188,12 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
         >
           Measure
         </button>
+        {canExplode && (
+          <label className="explode" title="Pull the bodies apart to look inside (E). Only the view changes; measurements stay as built.">
+            Explode
+            <input type="range" className="param-slider" min={0} max={1} step={0.01} value={exploded} onChange={(e) => setExploded(Number(e.target.value))} />
+          </label>
+        )}
         {markerCount > 0 && (
           <button
             className="btn"

@@ -6,8 +6,9 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry.js";
 
+import { explodeOffsets, type Blocked } from "./explode";
 import { measure, nextMeasurePicks, type Measurement } from "./measure";
-import type { Pick, Topo } from "./topo";
+import type { Pick, Topo, Vec3 } from "./topo";
 import { samePick } from "./topo";
 import { measurementValue, type DisplayUnits } from "./units";
 
@@ -58,6 +59,8 @@ interface LoadedBody {
   root: THREE.Object3D;
   meshes: THREE.Mesh[];
   topo?: Topo;
+  /** Bounding box in world mm, where build() put the body. */
+  box: THREE.Box3;
   /** CAD edges drawn from topo, in world mm; segEdge[i] is the edge id of segment i. */
   edges?: { lines: THREE.LineSegments; segs: Float32Array; segEdge: Int32Array };
 }
@@ -99,6 +102,10 @@ export class Viewer {
   private measureLabel: { sprite: THREE.Sprite; width: number; height: number } | null = null; // size in CSS px
   private units: DisplayUnits = "mm";
   private hover: Pick | null = null;
+  /** Exploded view: 0 (as built) to 1. Only drawing and picking move; topology and measurements stay as built. */
+  private exploded = 0;
+  /** Each body's move at 1, in world mm. Null until needed after the bodies changed. */
+  private explodeMoves: Map<string, Vec3> | null = null;
   private press: { x: number; y: number; box: boolean; moved: boolean } | null = null;
   private boxEl: HTMLDivElement | null = null;
   private hoverFrame = 0;
@@ -199,7 +206,8 @@ export class Viewer {
       });
       root.visible = !this.hidden.has(body.name);
       this.model.add(root);
-      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo };
+      this.model.updateMatrixWorld(true);
+      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo, box: new THREE.Box3().setFromObject(root) };
       if (body.topo) {
         loaded.edges = buildEdges(body.topo, edgeMaterial);
         loaded.edges.lines.visible = root.visible;
@@ -207,6 +215,8 @@ export class Viewer {
       }
       this.bodies.set(body.name, loaded);
     }
+    this.explodeMoves = null;
+    this.placeBodies();
     // Face and edge ids belong to one build of a body: keep picks only on bodies that didn't change.
     this.hover = null;
     this.keepPicks((p) => keep.has(p.body));
@@ -254,10 +264,73 @@ export class Viewer {
     this.invalidate();
   }
 
+  // ---------------------------------------------------------------- exploded view
+
+  /** Pull the bodies apart: 0 is as built, 1 is fully apart. Hidden bodies keep their place in the order. */
+  setExploded(amount: number) {
+    const next = THREE.MathUtils.clamp(amount, 0, 1);
+    if (next === this.exploded) return;
+    this.exploded = next;
+    this.placeBodies();
+    this.refreshHighlights();
+  }
+
+  get isExploded(): boolean {
+    return this.exploded > 0;
+  }
+
+  /** How far a body is drawn from where it was built, in world mm. */
+  private moveOf(body: string | undefined): THREE.Vector3 {
+    const move = body !== undefined && this.exploded ? this.explodeMoves?.get(body) : undefined;
+    return move ? new THREE.Vector3(...move).multiplyScalar(this.exploded) : new THREE.Vector3();
+  }
+
+  private placeBodies() {
+    if (this.exploded && !this.explodeMoves) {
+      const boxes = [...this.bodies].map(([name, { box }]) => ({ name, min: box.min.toArray() as Vec3, max: box.max.toArray() as Vec3 }));
+      this.putBodies(() => new THREE.Vector3()); // the rays need the bodies as built
+      this.explodeMoves = explodeOffsets(boxes, this.blocked);
+    }
+    this.putBodies((name) => this.moveOf(name));
+    for (const m of this.markerLayer.children) m.position.set(...(m.userData.location as Vec3)).add(this.moveOf(m.userData.body));
+    this.invalidate();
+  }
+
+  private putBodies(move: (name: string) => THREE.Vector3) {
+    const toModel = this.model.matrixWorld.clone().invert(); // the model group has no translation
+    for (const [name, { root, edges }] of this.bodies) {
+      const by = move(name);
+      edges?.lines.position.copy(by);
+      root.position.copy(by).applyMatrix4(toModel);
+    }
+    this.model.updateMatrixWorld(true);
+  }
+
+  /** The share of rays from points on a body that hit the other body on the way out. */
+  private blocked: Blocked = (body, base, { axis, sign }) => {
+    const from = this.bodies.get(body)!.meshes;
+    const against = this.bodies.get(base)!.meshes;
+    const direction = new THREE.Vector3().setComponent(axis, sign);
+    const ray = new THREE.Raycaster();
+    let rays = 0;
+    let hits = 0;
+    for (const mesh of from) {
+      const pos = mesh.geometry.getAttribute("position");
+      const step = Math.max(1, Math.floor((pos.count * from.length) / 24));
+      for (let i = 0; i < pos.count; i += step) {
+        ray.set(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld), direction);
+        ray.near = 0.2; // bodies that touch don't block each other
+        rays++;
+        if (ray.intersectObjects(against, false).length) hits++;
+      }
+    }
+    return rays ? hits / rays : 0;
+  };
+
   // ---------------------------------------------------------------- problem markers
 
-  /** Markers at problem locations (mm). They keep a fixed size on screen and show through the model. */
-  setMarkers(markers: { location: [number, number, number]; severity: "error" | "warning"; active: boolean }[]) {
+  /** Markers at problem locations (mm). They keep a fixed size on screen, show through the model and move with their body. */
+  setMarkers(markers: { location: Vec3; body?: string; severity: "error" | "warning"; active: boolean }[]) {
     for (const c of [...this.markerLayer.children]) {
       this.markerLayer.remove(c);
       ((c as THREE.Sprite).material as THREE.SpriteMaterial).dispose();
@@ -266,7 +339,8 @@ export class Viewer {
       const sprite = new THREE.Sprite(
         new THREE.SpriteMaterial({ map: markerTexture(m.severity), depthTest: false, sizeAttenuation: false, transparent: true }),
       );
-      sprite.position.set(...m.location);
+      sprite.userData = { location: m.location, body: m.body };
+      sprite.position.set(...m.location).add(this.moveOf(m.body));
       sprite.scale.setScalar(m.active ? 0.06 : 0.04);
       sprite.renderOrder = m.active ? 21 : 20;
       this.markerLayer.add(sprite);
@@ -275,8 +349,8 @@ export class Viewer {
   }
 
   /** Glide to a point and frame about `radius` mm around it (a problem's location). */
-  focusOn(location: [number, number, number], radius = 20) {
-    const target = new THREE.Vector3(...location);
+  focusOn(location: Vec3, body?: string, radius = 20) {
+    const target = new THREE.Vector3(...location).add(this.moveOf(body));
     const dir = this.camera.position.clone().sub(this.target).normalize();
     const halfFov = THREE.MathUtils.degToRad(FOV / 2);
     let camera: THREE.Vector3;
@@ -382,9 +456,10 @@ export class Viewer {
     for (const [name, body] of this.visibleBodies()) {
       if (!body.edges) continue;
       const { segs, segEdge } = body.edges;
+      const move = this.moveOf(name);
       for (let i = 0; i < segEdge.length; i++) {
-        a.fromArray(segs, i * 6);
-        b.fromArray(segs, i * 6 + 3);
+        a.fromArray(segs, i * 6).add(move);
+        b.fromArray(segs, i * 6 + 3).add(move);
         this.toScreen(a, sa);
         this.toScreen(b, sb);
         const t = segmentT(cursor, sa, sb);
@@ -419,14 +494,15 @@ export class Viewer {
     const faces: Pick[] = [];
     for (const [name, body] of this.visibleBodies()) {
       if (!body.topo) continue;
+      const move = this.moveOf(name);
       for (const e of body.topo.edges) {
-        if (e.points.every((p) => inside(v.fromArray(p))) && this.isVisible(v.fromArray(e.mid))) edges.push({ body: name, kind: "edge", id: e.id });
+        if (e.points.every((p) => inside(v.fromArray(p).add(move))) && this.isVisible(v.fromArray(e.mid).add(move))) edges.push({ body: name, kind: "edge", id: e.id });
       }
       for (const f of body.topo.faces) {
         if (!f.point) continue;
         const [lo, hi] = f.bbox;
         const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new THREE.Vector3(i & 1 ? hi[0] : lo[0], i & 2 ? hi[1] : lo[1], i & 4 ? hi[2] : lo[2]));
-        if (corners.every((c) => inside(c)) && this.isVisible(v.fromArray(f.point))) faces.push({ body: name, kind: "face", id: f.id });
+        if (corners.every((c) => inside(c.add(move))) && this.isVisible(v.fromArray(f.point).add(move))) faces.push({ body: name, kind: "face", id: f.id });
       }
     }
     return edges.length ? edges : faces;
@@ -467,19 +543,25 @@ export class Viewer {
     for (const [name, b] of this.bodies) if (b.topo) topos.set(name, b.topo);
     return measure(picks, topos, (body, id) => {
       for (const mesh of this.bodies.get(body)?.meshes ?? []) {
-        const tris = faceTriangles(mesh, id);
+        const tris = faceTriangles(mesh, id, this.moveOf(body));
         if (tris) return tris;
       }
       return null;
     });
   }
 
-  /** The measurement: a dashed line between the two points and a label, both in front of the model. */
-  private drawMeasurement(m: Measurement, w: number, h: number) {
+  /**
+   * The measurement: a dashed line between the two points and a label, both in front of the model.
+   * In an exploded view the line follows the bodies; the label still says what it is as built.
+   */
+  private drawMeasurement(m: Measurement, picks: Pick[], w: number, h: number) {
+    const [move, moveTo] = [picks[0], picks[picks.length - 1]].map((p) => this.moveOf(p?.body));
     if (m.from && m.to) {
-      const length = Math.hypot(...m.from.map((v, i) => v - m.to![i]));
+      const from = new THREE.Vector3(...m.from).add(move);
+      const to = new THREE.Vector3(...m.to).add(moveTo);
+      const length = from.distanceTo(to);
       if (length > 1e-3) {
-        const geo = new LineSegmentsGeometry().setPositions([...m.from, ...m.to]);
+        const geo = new LineSegmentsGeometry().setPositions([...from.toArray(), ...to.toArray()]);
         const dash = length / 21; // starts and ends on a dash
         const under = new LineMaterial({ color: new THREE.Color(this.theme.panel), linewidth: 5, depthTest: false, transparent: true });
         const over = new LineMaterial({
@@ -502,7 +584,7 @@ export class Viewer {
     }
     const { texture, width, height } = measureTexture(measurementValue(m, this.units), this.theme);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false, transparent: true, toneMapped: false }));
-    sprite.position.set(...m.at);
+    sprite.position.set(...m.at).add(move.lerp(moveTo, 0.5));
     sprite.center.set(0.5, -0.35); // above the point, so it doesn't cover a short line
     sprite.renderOrder = 30;
     this.highlightLayer.add(sprite);
@@ -536,6 +618,7 @@ export class Viewer {
     const add = (p: Pick, strong: boolean) => {
       const body = this.bodies.get(p.body);
       if (!body?.root.visible || !body.topo) return;
+      const move = this.moveOf(p.body);
       if (p.kind === "edge") {
         const e = body.topo.edges.find((x) => x.id === p.id);
         if (!e) return;
@@ -545,12 +628,13 @@ export class Viewer {
         const mat = new LineMaterial({ color: accent, linewidth: strong ? 4 : 3, transparent: !strong, opacity: strong ? 1 : 0.6, depthTest: false });
         mat.resolution.set(w, h);
         const line = new LineSegments2(geo, mat);
+        line.position.copy(move);
         line.renderOrder = 10;
         this.highlightLayer.add(line);
         return;
       }
       for (const mesh of body.meshes) {
-        const geo = faceGeometry(mesh, p.id);
+        const geo = faceGeometry(mesh, p.id, move);
         if (!geo) continue;
         const mat = new THREE.MeshBasicMaterial({
           color: accent,
@@ -563,6 +647,7 @@ export class Viewer {
           polygonOffsetUnits: -2,
         });
         const overlay = new THREE.Mesh(geo, mat);
+        overlay.position.copy(move);
         overlay.renderOrder = 5;
         this.highlightLayer.add(overlay);
       }
@@ -570,7 +655,7 @@ export class Viewer {
     const picks = this.measurePicks ?? this.picks;
     for (const p of picks) add(p, true);
     if (this.hover && !picks.some((p) => samePick(p, this.hover!))) add(this.hover, false);
-    if (this.measurement) this.drawMeasurement(this.measurement, w, h);
+    if (this.measurement) this.drawMeasurement(this.measurement, picks, w, h);
     this.invalidate();
   }
 
@@ -653,11 +738,10 @@ export class Viewer {
     });
   }
 
-  /** Bounding box of the visible bodies, in mm (world space), or null if nothing is shown. */
-  visibleBox(): THREE.Box3 | null {
+  /** Bounding box of the visible bodies in mm (world space), as drawn or as built, or null if nothing is shown. */
+  private visibleBox(asBuilt = false): THREE.Box3 | null {
     const box = new THREE.Box3();
-    this.model.updateMatrixWorld(true);
-    for (const { root } of this.bodies.values()) if (root.visible) box.expandByObject(root);
+    for (const [name, b] of this.visibleBodies()) box.union(asBuilt ? b.box : b.box.clone().translate(this.moveOf(name)));
     return box.isEmpty() ? null : box;
   }
 
@@ -815,7 +899,7 @@ export class Viewer {
       this.grid.geometry.dispose();
       (this.grid.material as THREE.Material).dispose();
     }
-    const box = this.visibleBox();
+    const box = this.visibleBox(true); // the plate stays put when the bodies are pulled apart
     const size = box ? Math.max(box.max.x - box.min.x, box.max.y - box.min.y) : 100;
     const extent = Math.max(200, Math.ceil((size * 3) / 100) * 100);
     this.grid = new THREE.GridHelper(extent, extent / 10, this.theme.gridCenter, this.theme.grid);
@@ -921,8 +1005,8 @@ function buildEdges(topo: Topo, material: THREE.LineBasicMaterial) {
   return { lines: new THREE.LineSegments(geo, material), segs, segEdge: Int32Array.from(segEdge) };
 }
 
-/** The triangles of one B-rep face (by cadkit's _FACE_ID vertex attribute), in world mm. */
-function faceTriangles(mesh: THREE.Mesh, faceId: number): number[] | null {
+/** The triangles of one B-rep face (by cadkit's _FACE_ID vertex attribute), in world mm as built: `move` is where the body is drawn. */
+function faceTriangles(mesh: THREE.Mesh, faceId: number, move: THREE.Vector3): number[] | null {
   const g = mesh.geometry;
   const ids = g.getAttribute("_face_id");
   const posAttr = g.getAttribute("position");
@@ -934,15 +1018,15 @@ function faceTriangles(mesh: THREE.Mesh, faceId: number): number[] | null {
   for (let i = 0; i < index.count; i += 3) {
     if (Math.round(ids.getX(index.getX(i))) !== faceId) continue;
     for (let k = 0; k < 3; k++) {
-      v.fromBufferAttribute(posAttr, index.getX(i + k)).applyMatrix4(mesh.matrixWorld);
+      v.fromBufferAttribute(posAttr, index.getX(i + k)).applyMatrix4(mesh.matrixWorld).sub(move);
       out.push(v.x, v.y, v.z);
     }
   }
   return out.length ? out : null;
 }
 
-function faceGeometry(mesh: THREE.Mesh, faceId: number): THREE.BufferGeometry | null {
-  const out = faceTriangles(mesh, faceId);
+function faceGeometry(mesh: THREE.Mesh, faceId: number, move: THREE.Vector3): THREE.BufferGeometry | null {
+  const out = faceTriangles(mesh, faceId, move);
   if (!out) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(out, 3));

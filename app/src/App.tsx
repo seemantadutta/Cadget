@@ -493,6 +493,7 @@ export function App() {
         onOpen={() => void openFolder()}
       />
       <div className="main">
+        {!state.engine && !state.engineError && <div className="engine-progress" role="progressbar" aria-label="Starting the CAD engine" />}
         {state.project && (
           <div className="left">
             <Sidebar

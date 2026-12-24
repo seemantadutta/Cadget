@@ -637,6 +637,20 @@ async fn list_profiles(app: AppHandle) -> Result<Value, String> {
     .await
 }
 
+/// The parts library: bundled parts plus the open project's own `parts/` folder.
+#[tauri::command]
+async fn list_parts(app: AppHandle) -> Result<Value, String> {
+    blocking(move || {
+        let root = project_root(&app).ok();
+        let res = engine_request(&app, json!({"op": "parts", "project": root}), BUILD_TIMEOUT)?;
+        if res["ok"] != json!(true) {
+            return Err(res["errors"][0].as_str().unwrap_or("Could not list the parts").to_string());
+        }
+        Ok(res["parts"].clone())
+    })
+    .await
+}
+
 /// Sets the open project's printer (`profile` in project.toml, via cadkit). As with parameters,
 /// the watcher sees the file change and the UI refreshes and rebuilds.
 #[tauri::command]
@@ -708,7 +722,8 @@ fn build_menu(app: &tauri::App) -> tauri::Result<()> {
     let edit = edit.item(&prefs).build()?;
     // The UI shows its own shortcut for this (Ctrl+Shift+H): see above
     let history = MenuItemBuilder::with_id("toggle_history", "Show or Hide &History").build(app)?;
-    let view = SubmenuBuilder::new(app, "&View").item(&history).build()?;
+    let parts = MenuItemBuilder::with_id("parts", "&Parts Library…").build(app)?;
+    let view = SubmenuBuilder::new(app, "&View").item(&parts).item(&history).build()?;
     let help = SubmenuBuilder::new(app, "&Help").item(&updates).separator().item(&about).build()?;
     let menu = MenuBuilder::new(app).items(&[&file, &edit, &view, &help]).build()?;
     app.set_menu(menu)?;
@@ -858,6 +873,7 @@ pub fn run() {
             choose_slicer,
             open_in_slicer,
             list_profiles,
+            list_parts,
             set_profile,
             set_fit,
             open_terminal,

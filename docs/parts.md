@@ -1,6 +1,6 @@
 # Parts library
 
-`parts/` holds the sizes of things people buy and design around: boards, motors, fans, batteries, inserts, magnets. A model gets them with `part("<id>")` (see [the CLI reference](cadkit-cli.md#cadkit-parts-id---path-dir)), so neither you nor your agent has to guess where a mounting hole goes.
+`parts/` holds the sizes of things people buy and design around: boards, motors, fans, batteries, inserts, magnets. A model gets them with `part("<id>")` (see [the CLI reference](cadkit-cli.md#cadkit-parts-id---path-dir)), so neither you nor your agent has to guess where a mounting hole goes. In the app, **Parts** in the top bar shows them all.
 
 Each part is one TOML file. The file name is its id.
 

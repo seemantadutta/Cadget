@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
-import { hangs } from "./overhang";
+import { hangs, overhangArea } from "./overhang";
 import { cutPlane, CUT_SIDES } from "./section";
 
 const box = new THREE.Box3(new THREE.Vector3(-10, -20, 0), new THREE.Vector3(10, 20, 30));
@@ -45,5 +45,20 @@ describe("hangs", () => {
     expect(hangs(down(0), 10, 0)).toBe(false);
     expect(hangs(1, 10, 0)).toBe(false); // a top face
     expect(hangs(down(90), 0, 0)).toBe(false); // lies on the plate
+  });
+});
+
+describe("overhangArea", () => {
+  const box = (x: number, y: number, z: number, at: [number, number, number]) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z));
+    m.position.set(...at);
+    m.updateMatrixWorld(true);
+    return m;
+  };
+
+  it("counts undersides in the air, not the one on the plate, at any height", () => {
+    expect(overhangArea([box(10, 10, 10, [0, 0, 5])])).toBe(0);
+    for (const lift of [0, 40]) expect(overhangArea([box(10, 10, 10, [0, 0, 5 + lift]), box(30, 10, 2, [0, 0, 11 + lift])])).toBeCloseTo(300);
+    expect(overhangArea([])).toBe(0);
   });
 });

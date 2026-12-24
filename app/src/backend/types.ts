@@ -28,6 +28,27 @@ export interface PrinterProfile {
   plate_mm: [number, number];
 }
 
+/** A bought part from cadkit's parts library (`cadkit parts`). Lengths in mm; holes and connectors measured from its centre. */
+export interface LibraryPart {
+  id: string;
+  name: string;
+  category: string;
+  source: string;
+  kind: "board" | "box" | "motor" | "cylinder";
+  size: [number, number, number];
+  notes?: string;
+  corner_radius?: number;
+  diameter?: number;
+  bore?: number;
+  hole_diameter?: number;
+  holes?: [number, number][];
+  screw?: string;
+  /** A hole that the part's screws pass through freely. */
+  screw_hole?: number;
+  ports?: { name: string; side: "left" | "right" | "top" | "bottom"; at: number }[];
+  values?: Record<string, number>;
+}
+
 /** Ids the native menu sends (app/src-tauri/src/lib.rs, build_menu). */
 export type MenuId =
   | "new"
@@ -38,6 +59,7 @@ export type MenuId =
   | "redo"
   | "back_to_working"
   | "toggle_history"
+  | "parts"
   | "preferences"
   | "about"
   | "check_updates";
@@ -284,6 +306,8 @@ export interface Backend {
   writeParams(values: Record<string, ParamValue>, previous?: Record<string, ParamValue>): Promise<SetParamsResult>;
   /** Bundled printer profiles plus the open project's own `profiles/` folder. */
   listProfiles(): Promise<PrinterProfile[]>;
+  /** The parts library, with the open project's own parts. Works without a project too. */
+  listParts(): Promise<LibraryPart[]>;
   /** Sets the open project's printer (`profile` in project.toml). The watcher then refreshes and rebuilds. */
   setProfile(id: string): Promise<PrinterProfile>;
   /** Store the gap a fit test found (`cadkit set-fit`): in project.toml, and in the parameter `fit_clearance` if there is one. */

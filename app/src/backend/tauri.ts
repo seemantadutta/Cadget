@@ -17,6 +17,7 @@ import type {
   HistoryMoved,
   HistoryStatus,
   Limits,
+  LibraryPart,
   MenuId,
   NewProjectOptions,
   ParamValue,
@@ -181,6 +182,10 @@ export class TauriBackend implements Backend {
 
   listProfiles() {
     return invoke<PrinterProfile[]>("list_profiles");
+  }
+
+  listParts() {
+    return invoke<LibraryPart[]>("list_parts");
   }
 
   setFit(clearanceMm: number) {

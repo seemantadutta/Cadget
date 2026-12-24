@@ -5,7 +5,7 @@ import type { Measurement } from "./measure";
 import { OVERHANG_DEG } from "./overhang";
 import { CUT_SIDES, type CutSide } from "./section";
 import { pickedText, type Pick, type Topo } from "./topo";
-import { measurementText, type DisplayUnits } from "./units";
+import { formatArea, measurementText, type DisplayUnits } from "./units";
 import { Viewer, type ControlsMode, type Projection, type ViewName, type ViewerBody, type ViewerTheme } from "./Viewer";
 
 interface Props {
@@ -74,6 +74,9 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   const [cut, setCut] = useState(0);
   const [cutSide, setCutSide] = useState<CutSide>("front");
   const [overhangs, setOverhangs] = useState(false);
+  /** Overhang area per body, while overhangs are shown. */
+  const [hanging, setHanging] = useState<Map<string, number> | null>(null);
+  const [loaded, setLoaded] = useState(0); // counts models the viewer has finished loading
   const canExplode = bodies.length > 1;
   const canExplodeRef = useRef(canExplode);
   canExplodeRef.current = canExplode;
@@ -109,7 +112,10 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   }, []);
 
   useEffect(() => {
-    viewer.current?.setBodies(bodies).catch((e) => console.error("Could not load model", e));
+    viewer.current
+      ?.setBodies(bodies)
+      .then(() => setLoaded((n) => n + 1))
+      .catch((e) => console.error("Could not load model", e));
   }, [bodies]);
 
   useEffect(() => {
@@ -132,6 +138,8 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
   useEffect(() => viewer.current?.setSection(cutSide, cut), [cutSide, cut]);
 
   useEffect(() => viewer.current?.setOverhangs(overhangs), [overhangs]);
+
+  useEffect(() => setHanging(overhangs ? (viewer.current?.overhangAreas() ?? null) : null), [overhangs, loaded]);
 
   const empty = !bodies.length;
   useEffect(() => {
@@ -186,6 +194,8 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const red = [...(hanging ?? [])].filter(([name, area]) => area > 0 && !hidden.has(name)).sort((a, b) => b[1] - a[1]);
 
   return (
     <div className="viewer-pane">
@@ -281,6 +291,31 @@ export function ViewerPane({ bodies, hidden, bboxText, theme, controlsMode, unit
                 settings.set("hintDismissed", true);
               }}
             >
+              ×
+            </button>
+          </div>
+        )}
+        {overhangs && hanging && [...hanging.keys()].some((name) => !hidden.has(name)) && (
+          <div className={hint ? "overhang-note low" : "overhang-note"} role="status">
+            {red.length ? (
+              <>
+                <span>
+                  <strong>May need supports:</strong>{" "}
+                  {red
+                    .slice(0, 4)
+                    .map(([name, area]) => `${name} ${formatArea(area, units)}`)
+                    .join(" · ")}
+                  {red.length > 4 && ` · ${red.length - 4} more`}
+                  <span className="muted"> · in red, for each body as it stands here</span>
+                </span>
+                <button className="btn small-btn" onClick={() => viewer.current?.setView("below")}>
+                  View from below
+                </button>
+              </>
+            ) : (
+              <span>No overhangs on the bodies shown, standing as they are here.</span>
+            )}
+            <button className="hint-close" aria-label="Hide overhangs" onClick={() => setOverhangs(false)}>
               ×
             </button>
           </div>

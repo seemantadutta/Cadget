@@ -15,10 +15,12 @@ import {
   type Slicer,
   type TerminalId,
   type Unsubscribe,
+  LibraryPart,
 } from "./types";
 import { WEBSITE } from "../config";
 import infoFixture from "./fixtures/enclosure/info.json";
 import manifest from "./fixtures/enclosure/manifest.json";
+import partsFixture from "./fixtures/parts.json";
 
 // GLBs and topology files produced by `cadkit build` on the enclosure template (see fixtures/README.md).
 const glbUrls = import.meta.glob(["./fixtures/enclosure/*.glb", "./fixtures/enclosure/*.topo.json"], {
@@ -245,6 +247,10 @@ export class MockBackend implements Backend {
 
   async listProfiles() {
     return PROFILES;
+  }
+
+  async listParts() {
+    return partsFixture as unknown as LibraryPart[];
   }
 
   async setFit(clearanceMm: number) {

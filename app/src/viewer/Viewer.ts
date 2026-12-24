@@ -8,13 +8,13 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 
 import { explodeOffsets, type Blocked } from "./explode";
 import { measure, nextMeasurePicks, type Measurement } from "./measure";
-import { addOverhangs, type OverhangUniforms } from "./overhang";
+import { addOverhangs, overhangArea, overhangGhost, type OverhangUniforms } from "./overhang";
 import { Cap, cutPlane, type CutSide } from "./section";
 import type { Pick, Topo, Vec3 } from "./topo";
 import { samePick } from "./topo";
 import { measurementValue, type DisplayUnits } from "./units";
 
-export type ViewName = "iso" | "top" | "front" | "right";
+export type ViewName = "iso" | "top" | "front" | "right" | "below";
 export type Projection = "perspective" | "orthographic";
 export type ControlsMode = "orbit" | "trackball";
 
@@ -51,6 +51,7 @@ const VIEW_DIRS: Record<ViewName, THREE.Vector3> = {
   top: new THREE.Vector3(0, -1e-4, 1).normalize(), // a hair off the pole keeps +Y pointing up on screen
   front: new THREE.Vector3(0, -1, 0),
   right: new THREE.Vector3(1, 0, 0),
+  below: new THREE.Vector3(1, -1, -0.85).normalize(),
 };
 
 type Controls = OrbitControls | TrackballControls;
@@ -64,6 +65,10 @@ interface LoadedBody {
   /** Bounding box in world mm, where build() put the body. */
   box: THREE.Box3;
   overhangs: OverhangUniforms;
+  /** Overhangs showing through what is in front of them. */
+  ghosts: THREE.Mesh[];
+  /** Worked out when first asked for. */
+  overhangMm2?: number;
   /** Closes the body where the section view cuts it. Made the first time it is cut. */
   cap?: Cap;
   /** CAD edges drawn from topo, in world mm; segEdge[i] is the edge id of segment i. */
@@ -217,10 +222,15 @@ export class Viewer {
           if (!body.topo) mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), edgeMaterial));
         }
       });
+      const ghosts = meshes.map((mesh) => {
+        const ghost = overhangGhost(mesh.geometry, overhangs);
+        mesh.add(ghost);
+        return ghost;
+      });
       root.visible = !this.hidden.has(body.name);
       this.model.add(root);
       this.model.updateMatrixWorld(true);
-      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo, box: new THREE.Box3().setFromObject(root), overhangs };
+      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo, box: new THREE.Box3().setFromObject(root), overhangs, ghosts };
       if (body.topo) {
         loaded.edges = buildEdges(body.topo, edgeMaterial);
         loaded.edges.lines.visible = root.visible;
@@ -384,8 +394,13 @@ export class Viewer {
   /** Paint surfaces that lean out so far that they need supports, with every body standing as modelled. */
   setOverhangs(on: boolean) {
     this.overhangs = on;
-    for (const b of this.bodies.values()) b.overhangs.overhangOn.value = on ? 1 : 0;
-    this.invalidate();
+    this.placeSection(); // it sets the materials up
+  }
+
+  /** How much of each body hangs in the air. Bodies without overhangs have 0. */
+  overhangAreas(): Map<string, number> {
+    this.model.updateMatrixWorld(true);
+    return new Map([...this.bodies].map(([name, b]) => [name, (b.overhangMm2 ??= overhangArea(b.meshes))]));
   }
 
   get showsOverhangs(): boolean {
@@ -404,7 +419,8 @@ export class Viewer {
     let order = 1;
     for (const [name, b] of this.bodies) {
       b.overhangs.overhangOn.value = this.overhangs ? 1 : 0;
-      const materials = new Set<THREE.Material>(b.meshes.map((m) => m.material as THREE.Material));
+      const materials = new Set<THREE.Material>([...b.meshes, ...b.ghosts].map((m) => m.material as THREE.Material));
+      for (const g of b.ghosts) g.visible = this.overhangs;
       for (const m of b.meshes) for (const c of m.children) if (c instanceof THREE.LineSegments) materials.add(c.material);
       if (b.edges) materials.add(b.edges.lines.material as THREE.Material);
       for (const m of materials) m.clippingPlanes = this.clipping;

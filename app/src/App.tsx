@@ -7,6 +7,8 @@ import { ConfirmDialog } from "./components/ConfirmDialog";
 import { ExportDialog, type ExportOutcome } from "./components/ExportDialog";
 import { NewProjectDialog } from "./components/NewProjectDialog";
 import { HistoryPane } from "./components/HistoryPane";
+import { partPrompt } from "./components/parts";
+import { PartsDialog } from "./components/PartsDialog";
 import { PreferencesDialog, type PrefsSection } from "./components/PreferencesDialog";
 import { Sidebar } from "./components/Sidebar";
 import { StatusBar } from "./components/StatusBar";
@@ -75,6 +77,7 @@ export function App() {
   const [dialog, setDialog] = useState<
     | { kind: "prefs"; section: PrefsSection }
     | { kind: "about" }
+    | { kind: "parts" }
     | { kind: "new" }
     | { kind: "confirm"; title: string; body: string; label: string; action: () => void; offerDontAsk?: boolean }
     | { kind: "message"; title: string; body: string }
@@ -201,6 +204,7 @@ export function App() {
         else if (id === "toggle_history") toggleHistory();
         else if (id === "preferences") setDialog({ kind: "prefs", section: "printer" });
         else if (id === "about") setDialog({ kind: "about" });
+        else if (id === "parts") setDialog({ kind: "parts" });
         else if (id === "check_updates") setUpdateCheck((n) => n + 1);
       }),
     [backend, newProject, openFolder, close, openExport, historyGo, toggleHistory],
@@ -451,21 +455,26 @@ export function App() {
     }
   };
 
-  const sendProblem = (i: number) => {
-    const p = state.problems[i];
-    if (!p) return;
+  /** Put text in the prompt of the active terminal: the current tab, else the one last used. */
+  const addToPrompt = (text: string) => {
     const fromTab = tab.startsWith("term:") ? tab.slice(5) : null;
     const last = lastTerminal.current && terminals.some((t) => t.key === lastTerminal.current) ? lastTerminal.current : null;
     const key = fromTab ?? last ?? terminals[0]?.key;
     const paste = key ? pasteFns.current.get(key) : undefined;
     if (!key || !paste) {
-      log("error", "Open a terminal with your agent first, then send the problem again.");
+      log("error", "Open a terminal with your agent first, then try again.");
       return;
     }
-    const where = p.location && !/\((-?\d|\s)/.test(p.message) ? ` near (${p.location.map((v) => v.toFixed(1)).join(", ")})` : "";
-    paste(`[Cadget check, ${p.severity}] ${p.message}${where} `);
+    paste(text);
     setTab(`term:${key}`);
     setPanelOpen(true);
+  };
+
+  const sendProblem = (i: number) => {
+    const p = state.problems[i];
+    if (!p) return;
+    const where = p.location && !/\((-?\d|\s)/.test(p.message) ? ` near (${p.location.map((v) => v.toFixed(1)).join(", ")})` : "";
+    addToPrompt(`[Cadget check, ${p.severity}] ${p.message}${where} `);
   };
 
   const onExported = ({ result, warnings, folder }: ExportOutcome) => {
@@ -498,6 +507,7 @@ export function App() {
         bodyCount={bodies.length}
         errorCount={errorCount}
         checking={state.checking}
+        onParts={() => setDialog({ kind: "parts" })}
         onCheck={check}
         onExport={() => openExport()}
         onOpen={() => void openFolder()}
@@ -690,6 +700,18 @@ export function App() {
         />
       )}
       {dialog?.kind === "about" && <AboutDialog engine={state.engine} onError={(e) => log("error", e)} onClose={closeDialog} />}
+      {dialog?.kind === "parts" && (
+        <PartsDialog
+          units={units}
+          cannotSend={!state.project ? "Open a project to use a part in it." : terminals.length ? null : "Open a terminal with your agent to add a part to its prompt."}
+          onSend={(p) => {
+            setDialog(null);
+            // After the dialog has given the focus back
+            setTimeout(() => addToPrompt(partPrompt(p)));
+          }}
+          onClose={closeDialog}
+        />
+      )}
       {dialog?.kind === "export" && state.project && (
         <ExportDialog
           projectRoot={state.project.root}

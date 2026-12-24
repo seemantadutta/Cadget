@@ -65,7 +65,8 @@ The app watches the project folder and rebuilds whenever a file is saved, whethe
 app/         desktop app: Tauri shell (src-tauri/) and React + TypeScript frontend (src/)
 cadkit/      Python CAD engine and CLI
 profiles/    printer profiles (JSON) and their schema
-templates/   project templates: blank, enclosure
+parts/       sizes of bought parts: boards, motors, batteries, inserts (TOML)
+templates/   project templates: enclosure, snap box, wall hook, gears, fit test, ...
 examples/    sample projects used in tests
 docs/        architecture, CLI reference, profiles, UI mockups
 ```
@@ -75,6 +76,7 @@ docs/        architecture, CLI reference, profiles, UI mockups
 - [Architecture](docs/architecture.md)
 - [cadkit CLI reference](docs/cadkit-cli.md)
 - [Printer profiles](docs/profiles.md)
+- [Parts library](docs/parts.md)
 
 ## Roadmap
 

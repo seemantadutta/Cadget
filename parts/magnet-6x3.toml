@@ -1,0 +1,7 @@
+name = "Disc magnet 6 x 3 mm"
+category = "Magnets"
+source = "https://www.supermagnete.de/eng/disc-magnets-neodymium/disc-magnet-6mm-3mm_S-06-03-N"
+kind = "cylinder"
+diameter = 6.0
+length = 3.0
+notes = "Made to +/- 0.1 mm. Check which way round it goes before you glue it."

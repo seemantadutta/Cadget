@@ -1,7 +1,7 @@
-"""Locate bundled data (printer profiles, project templates).
+"""Locate bundled data (printer profiles, project templates, parts).
 
 Installed wheel: cadkit/_data/<name>. Editable/dev install: <repo>/<name>.
-CADKIT_PROFILES_DIR / CADKIT_TEMPLATES_DIR override both.
+CADKIT_PROFILES_DIR / CADKIT_TEMPLATES_DIR / CADKIT_PARTS_DIR override them.
 """
 
 from __future__ import annotations

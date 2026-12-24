@@ -6,7 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
-from .project import DEFAULT_PROFILE, ProjectError, load_profile
+from .project import DEFAULT_PROFILE, ProjectError, _fit_value, load_profile, set_fit
 from .resources import data_dir
 
 SHARED = "_shared"
@@ -16,6 +16,13 @@ TEMPLATE_DESCRIPTIONS = {
     "empty": "Nothing yet: an empty model for you or your agent to fill in.",
     "enclosure": "Two-part case with a lid, heat-set insert bosses, a USB-C cutout and a light pipe.",
     "blank": "A single parametric cube to start from.",
+    "snap-box": "A box with a lid that snaps shut, no screws.",
+    "wall-hook": "A hook with two countersunk screw holes.",
+    "cable-clip": "Holds a cable to a wall or desk with one screw.",
+    "drawer-divider": "Strips that slot into each other to split up a drawer.",
+    "gear-pair": "Two meshing gears on a base plate, turned by hand.",
+    "phone-stand": "A desk stand with room for the charging cable.",
+    "fit-test": "Print this first: finds the gap your printer needs between parts that fit together.",
 }
 
 
@@ -48,7 +55,8 @@ def design_brief(description: str) -> str:
     )
 
 
-def create_project(dest: Path, template: str, profile: str | None = None, description: str | None = None) -> Path:
+def create_project(dest: Path, template: str, profile: str | None = None, description: str | None = None,
+                   fit_clearance_mm: float | None = None) -> Path:
     src = data_dir("templates") / template
     if template.startswith("_") or not src.is_dir():
         raise TemplateError(f"Unknown template '{template}'. Available: {', '.join(list_templates())}")
@@ -58,6 +66,8 @@ def create_project(dest: Path, template: str, profile: str | None = None, descri
     profile = profile or DEFAULT_PROFILE
     try:
         prof = load_profile(profile)
+        if fit_clearance_mm is not None:
+            fit_clearance_mm = _fit_value(fit_clearance_mm)
     except ProjectError as e:
         raise TemplateError(str(e)) from None
 
@@ -73,6 +83,8 @@ def create_project(dest: Path, template: str, profile: str | None = None, descri
     for fname, agent in AGENT_FILES:
         (dest / fname).write_text(_render(rules, {**values, "agent": agent}) + brief, encoding="utf-8")
     shutil.copy(data_dir("templates") / SHARED / "gitignore", dest / ".gitignore")
+    if fit_clearance_mm is not None:
+        set_fit(dest, fit_clearance_mm)
     return dest
 
 

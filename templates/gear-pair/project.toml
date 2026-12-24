@@ -1,0 +1,9 @@
+name = "{{project_name}}"
+profile = "{{profile}}"
+units = "mm"
+
+[materials]
+default = "PLA"
+
+[checks]
+min_wall_mm = 0.6  # gear teeth narrow towards their tips

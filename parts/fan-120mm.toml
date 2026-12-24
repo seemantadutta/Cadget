@@ -1,0 +1,7 @@
+name = "120 mm fan"
+category = "Fans"
+source = "https://www.quietpc.com/nf-a12x25-g2"
+kind = "box"
+size = [120.0, 120.0, 25.0]
+holes = [[7.5, 7.5], [112.5, 7.5], [7.5, 112.5], [112.5, 112.5]]
+notes = "Holes are 105 mm apart. The page gives no hole diameter; M4 screws are usual."

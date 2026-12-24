@@ -55,6 +55,20 @@ def cached_problems(cache: Any, kind: str, key_parts: tuple, compute: Callable[[
     return problems
 
 
+def cached_value(cache: Any, kind: str, key_parts: tuple, compute: Callable[[], Any]) -> Any:
+    """The same for any JSON value, None included."""
+    if cache is None:
+        return compute()
+    from .cache import make_key
+
+    key = make_key(kind, *key_parts)
+    hit = cache.get(key)
+    if hit is None:
+        hit = {"value": compute()}
+        cache.put(key, hit)
+    return hit["value"]
+
+
 def checked_solid(name: str, body: Body, cache: Any = None) -> list[Problem]:
     """solid_problems, cached by the body's geometry."""
     if cache is None:

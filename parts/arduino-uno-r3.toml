@@ -1,0 +1,9 @@
+name = "Arduino Uno R3"
+category = "Boards"
+source = "https://docs.arduino.cc/resources/datasheets/A000066-datasheet.pdf"
+kind = "board"
+size = [68.58, 53.34, 1.6]
+hole_diameter = 3.2
+holes = [[13.97, 2.54], [15.24, 50.8], [66.04, 35.56], [66.04, 7.62]]
+screw = "M3"
+notes = "The four holes are not a rectangle. The datasheet gives no number for the outer size or the X position of the bottom left hole (13.97); they match its drawing to scale. The USB and power sockets stand past the left edge. The outline here is a rectangle; the real right edge is stepped."

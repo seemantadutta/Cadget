@@ -1,0 +1,7 @@
+name = "80 mm fan"
+category = "Fans"
+source = "https://noctua.at/en/nf-a8-pwm/specification"
+kind = "box"
+size = [80.0, 80.0, 25.0]
+holes = [[4.25, 4.25], [75.75, 4.25], [4.25, 75.75], [75.75, 75.75]]
+notes = "Holes are 71.5 mm apart. The datasheet page gives no hole diameter; M4 screws are usual."

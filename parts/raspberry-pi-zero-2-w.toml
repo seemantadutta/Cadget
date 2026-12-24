@@ -1,0 +1,25 @@
+name = "Raspberry Pi Zero 2 W"
+category = "Boards"
+source = "https://datasheets.raspberrypi.com/rpizero2/raspberry-pi-zero-2-w-mechanical-drawing.pdf"
+kind = "board"
+size = [65.0, 30.0, 1.6]
+corner_radius = 3.5
+hole_diameter = 2.7
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 26.5], [61.5, 26.5]]
+screw = "M2.5"
+notes = "The hole diameter and corner radius are scaled from the drawing, which gives no number for them. The board's thickness is not on the drawing."
+
+[[ports]]
+name = "Mini HDMI"
+side = "bottom"
+at = 12.4
+
+[[ports]]
+name = "Micro USB data"
+side = "bottom"
+at = 41.4
+
+[[ports]]
+name = "Micro USB power"
+side = "bottom"
+at = 54.0

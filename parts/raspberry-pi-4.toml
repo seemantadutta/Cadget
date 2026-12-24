@@ -1,0 +1,45 @@
+name = "Raspberry Pi 4 Model B"
+category = "Boards"
+source = "https://datasheets.raspberrypi.com/rpi4/raspberry-pi-4-mechanical-drawing.pdf"
+kind = "board"
+size = [85.0, 56.0, 1.6]
+corner_radius = 3.0
+hole_diameter = 2.7
+holes = [[3.5, 3.5], [61.5, 3.5], [3.5, 52.5], [61.5, 52.5]]
+screw = "M2.5"
+notes = "The USB and Ethernet sockets stand past the right edge. The tallest ones (USB) are 16 mm above the board. The board's thickness is not on the drawing."
+
+[[ports]]
+name = "USB-C power"
+side = "bottom"
+at = 11.2
+
+[[ports]]
+name = "Micro HDMI 0"
+side = "bottom"
+at = 26.0
+
+[[ports]]
+name = "Micro HDMI 1"
+side = "bottom"
+at = 39.5
+
+[[ports]]
+name = "Audio and video jack"
+side = "bottom"
+at = 54.0
+
+[[ports]]
+name = "USB 2"
+side = "right"
+at = 9.0
+
+[[ports]]
+name = "USB 3"
+side = "right"
+at = 27.0
+
+[[ports]]
+name = "Ethernet"
+side = "right"
+at = 45.75

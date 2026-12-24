@@ -68,9 +68,19 @@ def print_result(res: dict[str, Any], out: Out) -> None:
         out.p(f"Wrote {f}")
     if res.get("renders"):
         out.p("Renders: " + " ".join(res["renders"]))
+    for h in res.get("overhangs", []):
+        x, y, z = h["location"]
+        out.p(f"Note: {h['body']} has {h['area_mm2']:.0f} mm² of overhang as modelled, the largest near ({x:.1f}, {y:.1f}, {z:.1f}). "
+              "It may need supports, or printing another way up")
+    if res.get("weight"):
+        for b in res["bodies"]:
+            out.p(f"  {b['name']}: {b['printed_g']:.1f} g ({b['material'] or 'no material'})")
+        w = res["weight"]
+        cost = f", costs {w['cost']:.2f}" if "cost" in w else ""
+        out.p(f"About {w['total_g']:.1f} g of filament at {w['infill']:g}% infill{cost} (estimate, without supports)")
     for n in res.get("notes", []):
         out.p(f"Note: {n}")
-    if res["op"] != "build" and not res["errors"]:
+    if res["op"] not in ("build", "weight") and not res["errors"]:
         n_err = sum(p["severity"] == "error" for p in problems)
         n_warn = len(problems) - n_err
         if not problems:
@@ -222,11 +232,69 @@ def cmd_export(a: argparse.Namespace) -> int:
     return _emit(run(req, a.timeout), a.json)
 
 
+def cmd_weight(a: argparse.Namespace) -> int:
+    req = {"op": "weight", "project": a.path, "infill": a.infill, "price_per_kg": a.price}
+    return _emit(run(req, a.timeout), a.json)
+
+
+def cmd_parts(a: argparse.Namespace) -> int:
+    """The parts library. Runs in-process; never runs model.py."""
+    from .worker import execute
+
+    res = execute({"op": "parts", "project": a.path})
+    if res["ok"] and a.id:
+        res["parts"] = [p for p in res["parts"] if p["id"] == a.id]
+        if not res["parts"]:
+            res = {"ok": False, "op": "parts", "exit_code": EXIT_SCRIPT_ERROR, "errors": [f"No part named {a.id!r} ('cadkit parts' lists them)"]}
+    if a.json:
+        print(json.dumps(res, indent=2))
+    elif not res["ok"]:
+        print(f"Error: {res['errors'][0]}", file=sys.stderr)
+    else:
+        out = Out()
+        for p in res["parts"]:
+            if not a.id:
+                out.p(f"{p['id']:24} {p['name']}")
+                continue
+            out.p(f"{p['name']}  ({p['id']})")
+            for key in ("size", "diameter", "bore", "holes", "hole_diameter", "screw", "screw_hole"):
+                if key in p:
+                    out.p(f"  {key}: {p[key]}")
+            for q in p.get("ports", []):
+                out.p(f"  port: {q['name']}, {q['side']} side, at {q['at']:g}")
+            for k, v in p.get("values", {}).items():
+                out.p(f"  {k}: {v:g}")
+            if p.get("holes") or p.get("ports"):
+                out.p("  Holes and ports are measured from the part's centre.")
+            if p.get("notes"):
+                out.p(f"  {p['notes']}")
+            out.p(f"  Source: {p['source']}")
+    return int(res["exit_code"])
+
+
+def cmd_set_fit(a: argparse.Namespace) -> int:
+    """Store the project's fit clearance. Runs in-process; never runs model.py."""
+    from .worker import execute
+
+    res = execute({"op": "set_fit", "project": a.path, "clearance_mm": a.clearance})
+    if a.json:
+        print(json.dumps(res, indent=2))
+    elif not res["ok"]:
+        print(f"Error: {res['errors'][0]}", file=sys.stderr)
+    else:
+        out = Out()
+        also = " (and the parameter fit_clearance)" if res["parameter"] else ""
+        out.p(f"{out.ok} Fit clearance: {res['clearance_mm']:g} mm on each side{also}")
+        for w in res["warnings"]:
+            out.p(f"{out.warn} {w}")
+    return int(res["exit_code"])
+
+
 def cmd_new(a: argparse.Namespace) -> int:
     from .templates import TemplateError, create_project
 
     try:
-        path = create_project(Path(a.dir), a.template, a.profile, a.description)
+        path = create_project(Path(a.dir), a.template, a.profile, a.description, a.fit_clearance)
     except TemplateError as e:
         if a.json:
             print(json.dumps({"ok": False, "errors": [str(e)]}))
@@ -254,6 +322,8 @@ def cmd_info(a: argparse.Namespace) -> int:
         prof = res["profile"]
         print(f"{res['name']}  ({res['root']})")
         print(f"Profile: {prof['id']} ({prof['name']}, {' x '.join(f'{v:g}' for v in prof['build_volume_mm'])} mm)")
+        if res["fit_clearance_mm"] is not None:
+            print(f"Fit clearance: {res['fit_clearance_mm']:g} mm on each side")
         print(f"Parameters: {', '.join(p['name'] for p in res['params']) or 'none'}")
         print(f"Files: {', '.join(res['files'])}")
     return int(res["exit_code"])
@@ -308,6 +378,18 @@ def cmd_serve(a: argparse.Namespace) -> int:
     return serve_main()
 
 
+def cmd_templates(a: argparse.Namespace) -> int:
+    from .templates import template_summaries
+
+    items = template_summaries()
+    if a.json:
+        print(json.dumps(items, indent=2))
+    else:
+        for t in items:
+            print(f"{t['id']:16} {t['description']}")
+    return 0
+
+
 def cmd_profiles(a: argparse.Namespace) -> int:
     from .project import list_profiles, load_profile
 
@@ -319,6 +401,16 @@ def cmd_profiles(a: argparse.Namespace) -> int:
             x, y, z = p.build_volume_mm
             print(f"{p.id:16} {p.name:24} {x:g} x {y:g} x {z:g} mm")
     return 0
+
+
+def _percent(text: str) -> float:
+    try:
+        v = float(text)
+    except ValueError:
+        v = -1.0
+    if not 0 <= v <= 100:
+        raise argparse.ArgumentTypeError("must be a number from 0 to 100")
+    return v
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -354,11 +446,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("new", help="create a project from a template")
     p.add_argument("dir")
-    p.add_argument("--template", default="enclosure", help="enclosure or blank (default: enclosure)")
+    p.add_argument("--template", default="enclosure", help="a template from 'cadkit templates' (default: enclosure)")
     p.add_argument("--profile", default=None, help="printer profile id (see 'cadkit profiles')")
     p.add_argument("--description", default=None, help="what the design is for; added to CLAUDE.md, AGENTS.md and GEMINI.md")
+    p.add_argument("--fit-clearance", type=float, default=None, metavar="MM", help="gap per side that a fit test found for this printer")
     common(p, path=False)
     p.set_defaults(func=cmd_new)
+
+    p = sub.add_parser("templates", help="list project templates")
+    common(p, path=False)
+    p.set_defaults(func=cmd_templates)
+
+    p = sub.add_parser("parts", help="sizes of bought parts: boards, motors, batteries, inserts")
+    p.add_argument("id", nargs="?", help="show one part in full")
+    p.add_argument("--path", default=".", help="project folder, for its own parts/ (default: current folder)")
+    common(p, path=False)
+    p.set_defaults(func=cmd_parts)
+
+    p = sub.add_parser("weight", help="estimate the filament each body needs, and its cost")
+    common(p)
+    p.add_argument("--infill", type=_percent, default=15.0, metavar="PERCENT", help="infill in the slicer (default 15)")
+    p.add_argument("--price", type=float, default=None, metavar="PER_KG", help="price of 1 kg of filament, in any currency")
+    p.set_defaults(func=cmd_weight)
 
     p = sub.add_parser("profiles", help="list printer profiles")
     common(p, path=False)
@@ -380,6 +489,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--path", default=".", help="project folder (default: current folder)")
     common(p, path=False)
     p.set_defaults(func=cmd_set_profile)
+
+    p = sub.add_parser("set-fit", help="store the gap a fit test found, e.g. cadkit set-fit 0.25")
+    p.add_argument("clearance", metavar="MM", help="gap on each side, in mm")
+    p.add_argument("--path", default=".", help="project folder (default: current folder)")
+    common(p, path=False)
+    p.set_defaults(func=cmd_set_fit)
 
     p = sub.add_parser("serve", help="long-lived JSON-lines worker used by the desktop app")
     p.set_defaults(func=cmd_serve)

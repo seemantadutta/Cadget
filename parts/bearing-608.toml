@@ -1,0 +1,8 @@
+name = "608 ball bearing (skate bearing)"
+category = "Bearings"
+source = "https://docs.rs-online.com/77ae/A700000014498677.pdf"
+kind = "cylinder"
+diameter = 22.0
+length = 7.0
+bore = 8.0
+notes = "For other sizes and detailed models use bd_warehouse.bearing."

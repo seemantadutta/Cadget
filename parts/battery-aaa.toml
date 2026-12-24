@@ -1,0 +1,7 @@
+name = "AAA battery (LR03)"
+category = "Batteries"
+source = "https://data.energizer.com/pdfs/EN92EU0126.pdf"
+kind = "cylinder"
+diameter = 10.5
+length = 44.5
+notes = "Largest size the standard allows. The length includes the button."

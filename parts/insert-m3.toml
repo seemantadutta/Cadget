@@ -1,0 +1,12 @@
+name = "Heat-set insert M3 x 5.7"
+category = "Inserts"
+source = "https://qidi3d.com/blogs/guides/heat-set-inserts-3d-prints"
+kind = "cylinder"
+diameter = 4.6
+length = 5.7
+screw = "M3"
+notes = "Make the hole hole_diameter wide and hole_depth deep. Holes print small, so test one first. Inserts from other makers can need another hole: check yours."
+
+[values]
+hole_diameter = 4.0
+hole_depth = 6.7

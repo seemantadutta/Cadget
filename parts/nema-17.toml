@@ -1,0 +1,14 @@
+name = "NEMA 17 stepper motor, 40 mm (17HS4401)"
+category = "Motors"
+source = "https://media.distrelec.com/Web/Downloads/_t/ds/17H2A_eng_tds.pdf"
+kind = "motor"
+size = [42.3, 42.3, 40.0]
+holes = [[5.65, 5.65], [36.65, 5.65], [5.65, 36.65], [36.65, 36.65]]
+screw = "M3"
+notes = "The holes are M3 threads, at least 4.5 mm deep. Bodies of 28, 34, 40 and 48 mm share this front face."
+
+[values]
+pilot_diameter = 22.0
+pilot_height = 2.0
+shaft_diameter = 5.0
+shaft_length = 24.0

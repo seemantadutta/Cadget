@@ -98,6 +98,10 @@ export class MockBackend implements Backend {
   private nextTerm = 1;
 
   async engineInfo(): Promise<EngineInfo> {
+    // ?engine=5 pretends the engine takes 5 seconds to start; ?engine=fail that it can't.
+    const engine = new URLSearchParams(location.search).get("engine");
+    await delay(1000 * (Number(engine) || 0));
+    if (engine === "fail") throw new Error("Python was not found (mock)");
     return { cadkit: "1.0.0 (mock)", build123d: "0.13.0", python: "mock" };
   }
 

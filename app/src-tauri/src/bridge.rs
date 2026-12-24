@@ -22,7 +22,7 @@ use tauri::{AppHandle, Emitter};
 use crate::{clean_path, engine_request, project_root};
 
 const FILE: &str = "engine.json";
-const OPS: &[&str] = &["build", "check", "export"];
+const OPS: &[&str] = &["build", "check", "export", "weight"];
 const MAX_REQUEST: u64 = 1 << 20;
 const MAX_TIMEOUT_S: f64 = 600.0;
 
@@ -109,7 +109,7 @@ fn answer(app: &AppHandle, token: &str, line: &str) -> Value {
     let req = msg["request"].clone();
     let op = req["op"].as_str().unwrap_or_default().to_string();
     if !OPS.contains(&op.as_str()) {
-        return fallback("the app only runs build, check and export");
+        return fallback("the app only runs build, check, export and weight");
     }
     let Ok(open) = project_root(app) else { return fallback("no project is open") };
     let asked = req["project"].as_str().map(|p| clean_path(Path::new(p)));

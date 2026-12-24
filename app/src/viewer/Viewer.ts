@@ -8,6 +8,8 @@ import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeome
 
 import { explodeOffsets, type Blocked } from "./explode";
 import { measure, nextMeasurePicks, type Measurement } from "./measure";
+import { addOverhangs, type OverhangUniforms } from "./overhang";
+import { Cap, cutPlane, type CutSide } from "./section";
 import type { Pick, Topo, Vec3 } from "./topo";
 import { samePick } from "./topo";
 import { measurementValue, type DisplayUnits } from "./units";
@@ -61,6 +63,9 @@ interface LoadedBody {
   topo?: Topo;
   /** Bounding box in world mm, where build() put the body. */
   box: THREE.Box3;
+  overhangs: OverhangUniforms;
+  /** Closes the body where the section view cuts it. Made the first time it is cut. */
+  cap?: Cap;
   /** CAD edges drawn from topo, in world mm; segEdge[i] is the edge id of segment i. */
   edges?: { lines: THREE.LineSegments; segs: Float32Array; segEdge: Int32Array };
 }
@@ -106,6 +111,12 @@ export class Viewer {
   private exploded = 0;
   /** Each body's move at 1, in world mm. Null until needed after the bodies changed. */
   private explodeMoves: Map<string, Vec3> | null = null;
+  /** Section view: how much is cut away, from which side. Like the exploded view, it changes only drawing and picking. */
+  private section: { side: CutSide; amount: number } = { side: "front", amount: 0 };
+  /** The cut, in world mm. Every clipped material shares this object. */
+  private readonly cut = new THREE.Plane();
+  private readonly capLayer = new THREE.Group();
+  private overhangs = false;
   private press: { x: number; y: number; box: boolean; moved: boolean } | null = null;
   private boxEl: HTMLDivElement | null = null;
   private hoverFrame = 0;
@@ -116,7 +127,8 @@ export class Viewer {
 
   constructor(private readonly container: HTMLElement, theme: ViewerTheme) {
     this.theme = theme;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true }); // the section view needs the stencil
+    this.renderer.localClippingEnabled = true;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.autoClear = false;
     container.appendChild(this.renderer.domElement);
@@ -131,7 +143,7 @@ export class Viewer {
     // cadkit's GLBs are in metres and rotated to glTF's Y-up; undo both so the scene is Z-up mm.
     this.model.rotation.x = Math.PI / 2;
     this.model.scale.setScalar(1000);
-    this.scene.add(this.model, this.edgeLayer, this.highlightLayer, this.markerLayer, this.hemi, this.headlight, this.headlight.target);
+    this.scene.add(this.model, this.edgeLayer, this.capLayer, this.highlightLayer, this.markerLayer, this.hemi, this.headlight, this.headlight.target);
 
     this.makeControls(new THREE.Vector3());
     this.gizmo = new Gizmo();
@@ -193,6 +205,7 @@ export class Viewer {
         polygonOffsetFactor: 1,
         polygonOffsetUnits: 1,
       });
+      const overhangs = addOverhangs(material);
       const edgeMaterial = new THREE.LineBasicMaterial({ color: this.edgeColorFor(body.color) });
       root.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) {
@@ -207,7 +220,7 @@ export class Viewer {
       root.visible = !this.hidden.has(body.name);
       this.model.add(root);
       this.model.updateMatrixWorld(true);
-      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo, box: new THREE.Box3().setFromObject(root) };
+      const loaded: LoadedBody = { source: body, root, meshes, topo: body.topo, box: new THREE.Box3().setFromObject(root), overhangs };
       if (body.topo) {
         loaded.edges = buildEdges(body.topo, edgeMaterial);
         loaded.edges.lines.visible = root.visible;
@@ -236,6 +249,7 @@ export class Viewer {
     const body = this.bodies.get(name);
     if (!body) return;
     const { root, edges } = body;
+    body.cap?.dispose();
     if (edges) {
       this.edgeLayer.remove(edges.lines);
       edges.lines.geometry.dispose();
@@ -260,6 +274,7 @@ export class Viewer {
       b.root.visible = visible;
       if (b.edges) b.edges.lines.visible = visible;
     }
+    this.placeSection();
     this.keepPicks((p) => visible || p.body !== name);
     this.invalidate();
   }
@@ -313,6 +328,8 @@ export class Viewer {
     }
     this.putBodies((name) => this.moveOf(name));
     for (const m of this.markerLayer.children) m.position.set(...(m.userData.location as Vec3)).add(this.moveOf(m.userData.body));
+    for (const [name, b] of this.bodies) b.overhangs.overhangPlate.value = b.box.min.z + this.moveOf(name).z;
+    this.placeSection();
     this.invalidate();
   }
 
@@ -346,6 +363,91 @@ export class Viewer {
     }
     return rays ? hits / rays : 0;
   };
+
+  // ---------------------------------------------------------------- section view and overhangs
+
+  /** Cut away the share `amount` (0 to 1) of what is shown, from one side. 0 shows everything. */
+  setSection(side: CutSide, amount: number) {
+    const next = { side, amount: THREE.MathUtils.clamp(amount, 0, 1) };
+    if (next.side === this.section.side && next.amount === this.section.amount) return;
+    this.section = next;
+    this.hover = null;
+    this.placeSection();
+    this.updateCursor();
+    this.refreshHighlights();
+  }
+
+  get isCut(): boolean {
+    return this.section.amount > 0;
+  }
+
+  /** Paint surfaces that lean out so far that they need supports, with every body standing as modelled. */
+  setOverhangs(on: boolean) {
+    this.overhangs = on;
+    for (const b of this.bodies.values()) b.overhangs.overhangOn.value = on ? 1 : 0;
+    this.invalidate();
+  }
+
+  get showsOverhangs(): boolean {
+    return this.overhangs;
+  }
+
+  /** Materials that belong to the model get cut with it. */
+  private get clipping(): THREE.Plane[] | null {
+    return this.isCut ? [this.cut] : null;
+  }
+
+  private placeSection() {
+    const shown = this.visibleBox();
+    if (this.isCut && shown) this.cut.copy(cutPlane(shown, this.section.side, this.section.amount));
+    const spacing = shown ? Math.max(1, shown.getSize(new THREE.Vector3()).length() / 45) : 1;
+    let order = 1;
+    for (const [name, b] of this.bodies) {
+      b.overhangs.overhangOn.value = this.overhangs ? 1 : 0;
+      const materials = new Set<THREE.Material>(b.meshes.map((m) => m.material as THREE.Material));
+      for (const m of b.meshes) for (const c of m.children) if (c instanceof THREE.LineSegments) materials.add(c.material);
+      if (b.edges) materials.add(b.edges.lines.material as THREE.Material);
+      for (const m of materials) m.clippingPlanes = this.clipping;
+      if (this.isCut && !b.cap) {
+        b.cap = new Cap(b.meshes, (b.meshes[0]?.material as THREE.MeshStandardMaterial | undefined)?.color ?? new THREE.Color(), this.cut, order);
+        this.capLayer.add(b.cap.plane);
+      }
+      b.cap?.place(this.cut, b.box.clone().translate(this.moveOf(name)), spacing, this.isCut && b.root.visible);
+      order++;
+    }
+    this.invalidate();
+  }
+
+  /** On the side that the section view has taken away. */
+  private cutAway(point: THREE.Vector3): boolean {
+    return this.isCut && this.cut.distanceToPoint(point) < -1e-3;
+  }
+
+  /** Shorten a segment to the part that the section view shows. False if none of it is. */
+  private trimToCut(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    if (!this.isCut) return true;
+    const [da, db] = [this.cut.distanceToPoint(a), this.cut.distanceToPoint(b)];
+    if (da < 0 && db < 0) return false;
+    if (da < 0) a.lerp(b, da / (da - db));
+    else if (db < 0) b.lerp(a, db / (db - da));
+    return true;
+  }
+
+  /** The first thing a ray meets that is drawn. `hit` is missing when that is a cut surface, which is not a face of the model. */
+  private firstSeen(ray: THREE.Raycaster): { distance: number; point: THREE.Vector3; hit?: THREE.Intersection } | null {
+    const hits = ray.intersectObjects(this.visibleBodies().flatMap(([, b]) => b.meshes), false);
+    const hit = hits.find((h) => !this.cutAway(h.point));
+    if (!hit) return null;
+    if (this.isCut && hit.face) {
+      const outward = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+      const point = ray.ray.intersectPlane(this.cut, new THREE.Vector3());
+      // Leaving a body it never entered: the ray went in through the cut
+      if (outward.dot(ray.ray.direction) > 0 && point && this.cut.normal.dot(ray.ray.direction) > 0) {
+        return { distance: point.distanceTo(ray.ray.origin), point };
+      }
+    }
+    return { distance: hit.distance, point: hit.point, hit };
+  }
 
   // ---------------------------------------------------------------- problem markers
 
@@ -445,18 +547,16 @@ export class Viewer {
   private castAt(ndc: THREE.Vector2): THREE.Intersection | undefined {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    return ray.intersectObjects(
-      this.visibleBodies().flatMap(([, b]) => b.meshes),
-      false,
-    )[0];
+    return this.firstSeen(ray)?.hit;
   }
 
   /** Whether a world point is the first thing seen along its line of sight (not hidden by a face). */
   private isVisible(point: THREE.Vector3): boolean {
+    if (this.cutAway(point)) return false;
     const ndc = point.clone().project(this.camera);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2(ndc.x, ndc.y), this.camera);
-    const hit = ray.intersectObjects(this.visibleBodies().flatMap(([, b]) => b.meshes), false)[0];
+    const hit = this.firstSeen(ray);
     if (!hit) return true;
     const along = point.clone().sub(ray.ray.origin).dot(ray.ray.direction);
     return hit.distance >= along - Math.max(0.05, along * 0.002);
@@ -480,6 +580,7 @@ export class Viewer {
       for (let i = 0; i < segEdge.length; i++) {
         a.fromArray(segs, i * 6).add(move);
         b.fromArray(segs, i * 6 + 3).add(move);
+        if (!this.trimToCut(a, b)) continue;
         this.toScreen(a, sa);
         this.toScreen(b, sb);
         const t = segmentT(cursor, sa, sb);
@@ -647,6 +748,7 @@ export class Viewer {
         const geo = new LineSegmentsGeometry().setPositions(pos);
         const mat = new LineMaterial({ color: accent, linewidth: strong ? 4 : 3, transparent: !strong, opacity: strong ? 1 : 0.6, depthTest: false });
         mat.resolution.set(w, h);
+        mat.clippingPlanes = this.clipping;
         const line = new LineSegments2(geo, mat);
         line.position.copy(move);
         line.renderOrder = 10;
@@ -665,6 +767,7 @@ export class Viewer {
           polygonOffset: true,
           polygonOffsetFactor: -2,
           polygonOffsetUnits: -2,
+          clippingPlanes: this.clipping ?? undefined,
         });
         const overlay = new THREE.Mesh(geo, mat);
         overlay.position.copy(move);
@@ -935,7 +1038,7 @@ export class Viewer {
       for (const m of meshes) {
         const color = (m.material as THREE.MeshStandardMaterial).color;
         const edgeColor = this.edgeColorFor("#" + color.getHexString());
-        m.children.forEach((c) => ((c as THREE.LineSegments).material as THREE.LineBasicMaterial).color.set(edgeColor));
+        m.children.forEach((c) => c instanceof THREE.LineSegments && (c.material as THREE.LineBasicMaterial).color.set(edgeColor));
         if (edges) (edges.lines.material as THREE.LineBasicMaterial).color.set(edgeColor);
       }
     }
@@ -956,8 +1059,7 @@ export class Viewer {
     const ndc = new THREE.Vector2(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const meshes = [...this.bodies.values()].filter((b) => b.root.visible).flatMap((b) => b.meshes);
-    const hit = ray.intersectObjects(meshes, false)[0];
+    const hit = this.firstSeen(ray);
     if (!hit) return;
     // Glide so the clicked point becomes the orbit pivot at the centre of the view.
     const delta = hit.point.clone().sub(this.target);

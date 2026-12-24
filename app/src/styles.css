@@ -551,6 +551,34 @@ pre,
   width: 110px;
 }
 
+.explode select {
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: var(--input);
+  color: var(--fg);
+  font: inherit;
+}
+
+.prefs-content .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.prefs-content .row select {
+  flex: 1 1 160px;
+  width: auto;
+}
+
+.text-input.short {
+  flex: 0 0 72px;
+  width: 72px;
+}
+
 .viewport {
   position: relative;
   flex: 1 1 auto;

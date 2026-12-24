@@ -183,6 +183,10 @@ export class TauriBackend implements Backend {
     return invoke<PrinterProfile[]>("list_profiles");
   }
 
+  setFit(clearanceMm: number) {
+    return invoke<{ clearance_mm: number; parameter: boolean }>("set_fit", { clearanceMm });
+  }
+
   setProfile(id: string) {
     return invoke<PrinterProfile>("set_profile", { profile: id });
   }

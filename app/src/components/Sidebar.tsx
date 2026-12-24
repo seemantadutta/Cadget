@@ -3,6 +3,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import type { BodyInfo, ParamSpec, ParamValue, ProjectInfo } from "../backend/types";
 import { settings } from "../settings";
 import { ParamField } from "./ParamField";
+import { printedGrams, weightText } from "./weight";
 
 interface Props {
   project: ProjectInfo;
@@ -105,6 +106,13 @@ export function Sidebar({ project, bodies, hidden, activeFile, onOpenFile, onTog
     groups.set(g, [...(groups.get(g) ?? []), p]);
   }
 
+  // The estimate's settings are in Preferences > Fit and filament; App renders this again when they change
+  const infill = settings.get("infillPercent");
+  const price = settings.get("filamentPrice");
+  const grams = new Map(bodies.map((b) => [b.name, printedGrams(b, infill)]));
+  const total = [...grams.values()].reduce<number>((sum, g) => sum + (g ?? 0), 0);
+  const estimate = `Estimate at ${infill}% infill, without supports. Change it in Preferences > Fit and filament.`;
+
   return (
     <aside className="sidebar tree">
       {menu && <BodyMenu {...menu} onExport={() => onExportBody(menu.name)} onClose={() => setMenu(null)} />}
@@ -158,6 +166,14 @@ export function Sidebar({ project, bodies, hidden, activeFile, onOpenFile, onTog
                 <dd className="mono">{b.bbox.map(mm).join(" × ")} mm</dd>
                 <dt>Volume</dt>
                 <dd className="mono">{(b.volume_mm3 / 1000).toFixed(2)} cm³</dd>
+                {(grams.get(b.name) ?? null) !== null && (
+                  <>
+                    <dt>Filament</dt>
+                    <dd className="mono" title={`${estimate}${b.weight!.material_known ? "" : ` No density known for ${b.material ?? "a body without a material"}, so it counts as PLA.`}`}>
+                      ≈ {weightText(grams.get(b.name)!, price)}
+                    </dd>
+                  </>
+                )}
                 {!b.valid && (
                   <>
                     <dt>Status</dt>
@@ -171,6 +187,11 @@ export function Sidebar({ project, bodies, hidden, activeFile, onOpenFile, onTog
             </Node>
           );
         })}
+        {bodies.length > 1 && total > 0 && (
+          <p className="muted small tree-empty" title={estimate}>
+            All bodies: <span className="mono">≈ {weightText(total, price)}</span> of filament
+          </p>
+        )}
       </Node>
 
       <Node label="Parameters" count={project.params.length} level={1} open={isOpen("params")} onToggle={() => toggle("params")}>

@@ -47,6 +47,11 @@ interface Settings {
   projection: Projection;
   /** How the viewer shows measurements. Models, project files and what the agent gets stay in mm. */
   displayUnits: DisplayUnits;
+  /** For the filament estimate: the slicer's infill in percent, and what 1 kg costs (null = don't show a cost). */
+  infillPercent: number;
+  filamentPrice: number | null;
+  /** By printer id: the gap per side its fit test found, in mm. New projects for that printer start with it. */
+  fitGaps: Record<string, number>;
   theme: ThemeChoice;
   bottomPanelOpen: boolean;
   bottomPanelHeight: number;
@@ -76,6 +81,9 @@ const DEFAULTS: Settings = {
   controls: "orbit",
   projection: "perspective",
   displayUnits: "mm",
+  infillPercent: 15,
+  filamentPrice: null,
+  fitGaps: {},
   theme: "system",
   bottomPanelOpen: true,
   bottomPanelHeight: 280,

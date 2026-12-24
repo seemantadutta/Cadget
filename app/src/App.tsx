@@ -21,7 +21,7 @@ import { measurementText, formatBox, type DisplayUnits } from "./viewer/units";
 import type { Measurement } from "./viewer/measure";
 import { pickedText, selectionFile, summarize, type Pick, type Topo } from "./viewer/topo";
 import type { ControlsMode } from "./viewer/Viewer";
-import { ViewerPane } from "./viewer/ViewerPane";
+import { ViewerPane, type ViewChanges } from "./viewer/ViewerPane";
 
 function useTheme(choice: ThemeChoice): "light" | "dark" {
   const query = window.matchMedia("(prefers-color-scheme: dark)");
@@ -67,6 +67,7 @@ export function App() {
   const startAgent = useRef<string | null>(null);
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>(settings.get("theme"));
   const [controls, setControls] = useState<ControlsMode>(settings.get("controls"));
+  const [, refreshEstimate] = useState(0); // the sidebar reads the infill and price from the settings
   const [units, setUnits] = useState<DisplayUnits>(settings.get("displayUnits"));
   /** Read-only document tabs: text files, or images (renders) as blob URLs. */
   const [openFiles, setOpenFiles] = useState<{ path: string; text?: string; image?: string }[]>([]);
@@ -341,7 +342,7 @@ export function App() {
   const viewerBodiesRef = useRef(state.viewerBodies);
   viewerBodiesRef.current = state.viewerBodies;
   const onSelection = useCallback(
-    (picks: Pick[], measurement: Measurement | null, capture: () => string, exploded: boolean) => {
+    (picks: Pick[], measurement: Measurement | null, capture: () => string, shown: ViewChanges) => {
       if (!picks.length) {
         setSelection(null);
         pendingPaste.current = null;
@@ -353,10 +354,15 @@ export function App() {
       const summary = summarize(picks, topos, measurement);
       setSelection({ what: pickedText(picks, topos), measurement, pasted: false });
       pendingPaste.current = summary;
+      const notes = [
+        shown.exploded && "The user has pulled the bodies apart in the view.",
+        shown.cut && "The user has cut the model open in the view; hatched areas are cut surfaces.",
+        shown.overhangs && "Red surfaces in the view are overhangs that may need supports.",
+      ].filter(Boolean);
       const file = {
         ...selectionFile(picks, topos, measurement),
         screenshot: ".cad/selection.png",
-        ...(exploded ? { screenshot_note: "The user has pulled the bodies apart in the view. Coordinates and measurements here are as built." } : {}),
+        ...(notes.length ? { screenshot_note: [...notes, "Coordinates and measurements here are as built."].join(" ") } : {}),
       };
       void backend
         .writeSelection(JSON.stringify(file, null, 2), dataUrlBytes(capture()))
@@ -679,6 +685,7 @@ export function App() {
             settings.set("displayUnits", u);
           }}
           onPrinter={setPrinter}
+          onEstimate={() => refreshEstimate((n) => n + 1)}
           onClose={closeDialog}
         />
       )}

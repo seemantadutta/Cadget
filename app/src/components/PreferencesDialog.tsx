@@ -8,10 +8,11 @@ import type { ControlsMode } from "../viewer/Viewer";
 import { Dialog } from "./Dialog";
 import { volumeText } from "./format";
 
-export type PrefsSection = "printer" | "appearance" | "viewer" | "terminals" | "export" | "undo";
+export type PrefsSection = "printer" | "printing" | "appearance" | "viewer" | "terminals" | "export" | "undo";
 
 const SECTIONS: { id: PrefsSection; label: string }[] = [
   { id: "printer", label: "Printer" },
+  { id: "printing", label: "Fit and filament" },
   { id: "appearance", label: "Appearance" },
   { id: "viewer", label: "Viewer" },
   { id: "terminals", label: "Terminals" },
@@ -29,6 +30,8 @@ interface Props {
   onControls: (c: ControlsMode) => void;
   onUnits: (u: DisplayUnits) => void;
   onPrinter: (id: string) => Promise<void>;
+  /** The infill or the filament price changed. */
+  onEstimate: () => void;
   onClose: () => void;
 }
 
@@ -46,6 +49,7 @@ export function PreferencesDialog(props: Props) {
         </nav>
         <div className="prefs-content">
           {section === "printer" && <PrinterSection project={props.project} onPrinter={props.onPrinter} />}
+          {section === "printing" && <PrintingSection project={props.project} onEstimate={props.onEstimate} />}
           {section === "appearance" && (
             <section>
               <h3>Theme</h3>
@@ -80,12 +84,136 @@ export function PreferencesDialog(props: Props) {
                 Only changes how the viewer shows sizes. Models and parameters stay in millimetres, and so does what your agent is told.
               </p>
               <h3>Keyboard</h3>
-              <p className="muted small">With the view focused: 0 Iso · 7 Top · 1 Front · 3 Right · F Fit · P switch projection</p>
+              <p className="muted small">With the view focused: 0 Iso · 7 Top · 1 Front · 3 Right · F Fit · P switch projection · M measure · E explode · X section · O overhangs</p>
             </section>
           )}
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** The number in a text field, or null if it is empty or out of range. */
+function numberIn(text: string, min: number, max: number): number | null {
+  const v = text.trim() ? Number(text.replace(",", ".")) : NaN;
+  return v >= min && v <= max ? v : null;
+}
+
+function PrintingSection({ project, onEstimate }: { project: ProjectInfo | null; onEstimate: () => void }) {
+  const backend = useBackend();
+  const [profiles, setProfiles] = useState<PrinterProfile[]>([]);
+  const [printer, setPrinter] = useState(project?.profile.id ?? settings.get("lastPrinter"));
+  const gapOf = (id: string) => settings.get("fitGaps")[id]?.toString() ?? "";
+  const [gap, setGap] = useState(() => gapOf(printer));
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const [infill, setInfill] = useState(String(settings.get("infillPercent")));
+  const [price, setPrice] = useState(settings.get("filamentPrice")?.toString() ?? "");
+  useEffect(() => {
+    backend.listProfiles().then(setProfiles, (e) => setNote({ text: String(e), error: true }));
+  }, [backend]);
+
+  const value = numberIn(gap, 0, 2);
+  const save = () => {
+    const gaps = { ...settings.get("fitGaps") };
+    if (value === null) delete gaps[printer];
+    else gaps[printer] = value;
+    settings.set("fitGaps", gaps);
+  };
+  const saveGap = () => {
+    save();
+    setNote({ text: value === null ? "Cleared. New projects use the printer's usual gap." : `Saved. New projects for this printer start with ${value} mm.` });
+  };
+  const applyHere = async () => {
+    if (value === null) return;
+    save();
+    try {
+      const { parameter } = await backend.setFit(value);
+      setNote({
+        text: parameter
+          ? `${project!.name} now uses ${value} mm.`
+          : `Saved in ${project!.name}. Its model has no fit_clearance parameter, so ask your agent to apply it.`,
+      });
+    } catch (e) {
+      setNote({ text: String(e), error: true });
+    }
+  };
+
+  return (
+    <section>
+      <h3>Fit gap</h3>
+      <p className="muted small">
+        The gap that parts need to fit together on your printer, on each side. To find it, create a project from the <b>Fit test</b>{" "}
+        template, print it, and count the dots at the hole that fits best: each dot is 0.05 mm.
+      </p>
+      <div className="row">
+        <select
+          className="text-input"
+          aria-label="Printer"
+          value={printer}
+          onChange={(e) => {
+            setPrinter(e.target.value);
+            setGap(gapOf(e.target.value));
+            setNote(null);
+          }}
+        >
+          {(profiles.some((p) => p.id === printer) ? profiles : [{ id: printer, name: project?.profile.name ?? printer }, ...profiles]).map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+        <input className="text-input mono short" aria-label="Fit gap in mm" value={gap} placeholder="0.20" onChange={(e) => setGap(e.target.value)} />
+        <span className="muted">mm</span>
+        <button className="btn" onClick={saveGap} disabled={value === null && !!gap.trim()}>
+          Save
+        </button>
+      </div>
+      {gap.trim() && value === null && <p className="error-text small">Enter a number from 0 to 2.</p>}
+      {project && project.profile.id === printer && (
+        <button className="link small" onClick={() => void applyHere()} disabled={value === null}>
+          Also use it in {project.name}
+          {project.fit_clearance_mm != null && ` (now ${project.fit_clearance_mm} mm)`}
+        </button>
+      )}
+      {note && <p className={note.error ? "error-text small" : "muted small"}>{note.text}</p>}
+
+      <h3>Filament estimate</h3>
+      <div className="row">
+        <label htmlFor="infill">Infill</label>
+        <input
+          id="infill"
+          className="text-input mono short"
+          value={infill}
+          onChange={(e) => {
+            setInfill(e.target.value);
+            const v = numberIn(e.target.value, 0, 100);
+            if (v === null) return;
+            settings.set("infillPercent", v);
+            onEstimate();
+          }}
+        />
+        <span className="muted">%</span>
+        <label htmlFor="price">Price of 1 kg</label>
+        <input
+          id="price"
+          className="text-input mono short"
+          value={price}
+          placeholder="none"
+          onChange={(e) => {
+            setPrice(e.target.value);
+            const v = numberIn(e.target.value, 0, 100000);
+            if (v === null && e.target.value.trim()) return;
+            settings.set("filamentPrice", v || null);
+            onEstimate();
+          }}
+        />
+      </div>
+      {numberIn(infill, 0, 100) === null && <p className="error-text small">Infill is a number from 0 to 100.</p>}
+      <p className="muted small">
+        Each body's details in the sidebar show about how much filament it needs, and the cost if you enter a price, in any currency.
+        Supports are not included; your slicer's number is more exact.
+      </p>
+    </section>
   );
 }
 

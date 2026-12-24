@@ -53,7 +53,7 @@ The native menu bar has **File** (New Project…, Open Project…, Close Project
 
 **Updates.** Release builds check `latest.json` on the latest GitHub release a few seconds after launch, and again from Help → Check for Updates…. A startup check stays quiet unless it finds an update; a manual one also says "latest version" or why it failed. **Install and restart** downloads the signed update, installs it and relaunches (on Windows the installer closes the app itself). Dev builds never update.
 
-Preferences has three sections: **Printer**, **Appearance** (theme) and **Viewer** (mouse controls). Theme and controls are per-user UI settings in local storage. The printer is a project setting: it is `profile` in `project.toml`, written by `cadkit set-profile`, because `cadkit check` and agents in the terminal must test against the same build volume. The status bar shows it and opens Preferences when clicked.
+Preferences has these sections, among others: **Printer**, **Fit and filament** (the gap a fit test found for each printer, which new projects start with, and the infill and price for the filament estimate), **Appearance** (theme) and **Viewer** (mouse controls). Theme and controls are per-user UI settings in local storage. The printer is a project setting: it is `profile` in `project.toml`, written by `cadkit set-profile`, because `cadkit check` and agents in the terminal must test against the same build volume. The status bar shows it and opens Preferences when clicked.
 
 ## Undo and redo
 
@@ -101,6 +101,9 @@ Click a face or edge in the viewer, then tell the agent what to change ("make th
 - **Inches are only a display choice** (Preferences → Viewer). Models, project files, `.cad/selection.json` and the label in `.cad/selection.png` are always in mm.
 - **The agent is told.** On every change the app writes `.cad/selection.json` (geometry, plain-language descriptions, hole groups, the measurement) and `.cad/selection.png` (the view with the selection highlighted). The next time a terminal gets focus, a one-line reference is pasted into it, once, as a bracketed paste, so it lands in the agent's prompt without being sent. The agent rules tell agents what that reference means.
 - **Exploded view** (the Explode slider, or E; `viewer/explode.ts`) pulls the bodies apart to look inside. It appears when there are two or more. The largest body stays put and the others slide out along X, Y or Z: along an axis where one body goes through or covers the other, away from the side the base blocks, and stacked so that what was under the lid ends up between the case and the lid. It uses bounding boxes and a few rays, so it is a way to look, not a check that something can be assembled. The camera zooms and moves with the bodies, so they stay in view. Only drawing and picking move: the topology, measurements and `.cad/selection.json` stay as built, and the file says so when its screenshot is exploded.
+- **Section view** (the Section slider, or X; `viewer/section.ts`) cuts the model open from a chosen side. Everything drawn is clipped by one plane, and each body is closed with a hatched cap where the stencil buffer says the plane is inside it. What is cut away can't be picked, and a click on a cap picks nothing, because a cut surface isn't a face of the model. It cuts what is shown, so it also works on an exploded view.
+- **Overhangs** (the button, or O; `viewer/overhang.ts`) paints surfaces red that lean out more than 45° above the body's own lowest point. It is the same rule as in `cadkit check --full` (`overhang()` in `fullcheck.py`), so change both. Bodies count as printed the way they are modelled.
+- `.cad/selection.json` has a `screenshot_note` that says which of these three the screenshot shows.
 - **Ids are per build of a body.** Face and edge ids index `shape.faces()` and `shape.edges()` and change when the body changes, so a rebuild drops the picks on bodies whose fingerprint changed and keeps the rest. The agent only ever sees geometry.
 
 ## The rebuild loop (M2)
@@ -139,7 +142,7 @@ On the enclosure template, a rebuild takes about 0.8 s, about 1.1 s from saving 
 
 **Python environment (decided in M1).** v1 uses **one shared, app-managed virtual environment** with cadkit and build123d installed. Every project runs with that interpreter. Per-project venvs would each need a ~500 MB OpenCASCADE install. Projects stay plain folders (`model.py`, `params.toml`, `project.toml`). We can add a per-project override later if a project needs extra packages.
 
-**Data files.** Printer profiles (`profiles/`) and project templates (`templates/`) live at the repo root. The cadkit wheel bundles them. In a development install, cadkit reads them from the repo (`cadkit/resources.py`).
+**Data files.** Printer profiles (`profiles/`), project templates (`templates/`) and the parts library (`parts/`) live at the repo root. The cadkit wheel bundles them. In a development install, cadkit reads them from the repo (`cadkit/resources.py`).
 
 ## Mesh quality
 
